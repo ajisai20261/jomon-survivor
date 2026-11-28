@@ -190,7 +190,6 @@ window.JomonWorld = (() => {
     const isAkahoya = sec >= 440 && sec < 520;
     const isLate = sec >= 840;
 
-    // 1. フィールドギミック接触判定（クリ林・黒曜石・丸木舟・古い土器壺）
     const cgx = Math.floor(p.x / GIMMICK_CELL), cgy = Math.floor(p.y / GIMMICK_CELL);
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
@@ -240,7 +239,6 @@ window.JomonWorld = (() => {
       }
     }
 
-    // 2. ムラ滞在判定＆新規発見・イベント発生
     let nearShelter = false;
     for (const m of MURAS) {
       if (!isMuraActive(m, sec)) continue;
@@ -267,7 +265,6 @@ window.JomonWorld = (() => {
       }
     }
 
-    // 3. ムラ滞在時の1秒ごと自動回復（通常+1 / 噴火時+6）
     if (nearShelter) {
       state.muraHealTick = (state.muraHealTick || 0) + dt;
       if (state.muraHealTick >= 1.0) {
@@ -318,7 +315,6 @@ window.JomonWorld = (() => {
     const p = state.player;
     const sec = state.elapsed;
 
-    // ギミック描画
     const gxMin = Math.floor(camX / GIMMICK_CELL) - 1, gxMax = Math.floor((camX + W) / GIMMICK_CELL) + 1;
     const gyMin = Math.floor(camY / GIMMICK_CELL) - 1, gyMax = Math.floor((camY + H) / GIMMICK_CELL) + 1;
     for (let gx = gxMin; gx <= gxMax; gx++) {
@@ -349,7 +345,6 @@ window.JomonWorld = (() => {
       }
     }
 
-    // 森林木描画
     const TREE_CELL = 160;
     const ftx0 = Math.floor(camX / TREE_CELL) - 1, ftx1 = Math.floor((camX + W) / TREE_CELL) + 1;
     const fty0 = Math.floor(camY / TREE_CELL) - 1, fty1 = Math.floor((camY + H) / TREE_CELL) + 1;
@@ -367,7 +362,6 @@ window.JomonWorld = (() => {
       }
     }
 
-    // ムラ（遺跡）描画＆最寄り未発見ムラの煙ガイド
     let nearestUnfound = null, bestUnfoundDist = Infinity;
     for (const m of MURAS) {
       const mState = getMuraState(m, sec);
@@ -388,14 +382,17 @@ window.JomonWorld = (() => {
       }
     }
 
+    // 最寄り未発見ムラガイド：竪穴式住居アイコン ＋ （000キロ）
     if (nearestUnfound && bestUnfoundDist > 220) {
       const ang = Math.atan2(nearestUnfound.ny * WORLD_SIZE - p.y, nearestUnfound.nx * WORLD_SIZE - p.x);
-      const gx = W / 2 + Math.cos(ang) * (Math.min(W, H) * 0.38);
-      const gy = H / 2 + Math.sin(ang) * (Math.min(W, H) * 0.38);
-      const smokeSize = (ASSETS.smoke && ASSETS.smoke.isExternal) ? 38 : 26;
-      drawEntity(ctx, 'smoke', gx, gy - 8, smokeSize, { shadow: false });
-      ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = '#fde047';
-      ctx.fillText(`煙(約${Math.max(1, Math.round(bestUnfoundDist / 1200))}里)`, gx, gy + 16);
+      const gx = W / 2 + Math.cos(ang) * (Math.min(W, H) * 0.36);
+      const gy = H / 2 + Math.sin(ang) * (Math.min(W, H) * 0.36);
+      const km = Math.max(0, Math.min(999, Math.round(bestUnfoundDist / 120)));
+
+      drawEntity(ctx, 'hut', gx, gy - 8, 34, { shadow: false });
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`(${km}キロ)`, gx, gy + 15);
     }
   }
 
