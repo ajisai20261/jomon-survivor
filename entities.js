@@ -12,8 +12,24 @@ window.JomonEntities = (() => {
     { sprite: 'bear', hp: 58, spd: 66, r: 22, size: 68, xp: 3, shell: 0.30, kb: 0.35 }
   ];
 
+  const BROWN_BEAR_TYPE = {
+    sprite: 'brown_bear', hp: 78, spd: 70, r: 24, size: 74, xp: 4, shell: 0.36, kb: 0.28
+  };
+
+  const MAMUSHI_TYPE = {
+    sprite: 'mamushi', hp: 20, spd: 96, r: 13, size: 44, xp: 2, shell: 0.18, kb: 0.82
+  };
+
+  const HABU_TYPE = {
+    sprite: 'habu', hp: 24, spd: 102, r: 14, size: 46, xp: 2, shell: 0.20, kb: 0.78
+  };
+
+  const BYOREI_TYPE = {
+    sprite: 'byorei', hp: 65, spd: 96, r: 18, size: 56, xp: 3, shell: 0.32, kb: 0.55, isByorei: true
+  };
+
   const LATE_ENEMY_TYPES = [
-    { sprite: 'byorei', hp: 65, spd: 96, r: 18, size: 56, xp: 3, shell: 0.32, kb: 0.55, isByorei: true },
+    BYOREI_TYPE,
     { sprite: 'bear', hp: 115, spd: 76, r: 24, size: 74, xp: 4, shell: 0.40, kb: 0.30 },
     { sprite: 'wolf', hp: 52, spd: 118, r: 15, size: 50, xp: 2, shell: 0.24, kb: 0.78 }
   ];
@@ -23,6 +39,10 @@ window.JomonEntities = (() => {
     { sprite: 'shark', hp: 46, spd: 96, r: 19, size: 62, xp: 2, shell: 0.28, kb: 0.45, isShark: true, isMarine: true },
     { sprite: 'orca', hp: 72, spd: 88, r: 23, size: 72, xp: 3, shell: 0.36, kb: 0.32, isMarine: true }
   ];
+
+  const SEA_LION_TYPE = {
+    sprite: 'sea_lion', hp: 54, spd: 86, r: 21, size: 66, xp: 3, shell: 0.32, kb: 0.38, isMarine: true
+  };
 
   const DEER_TYPE = {
     sprite: 'deer', hp: 16, spd: 114, r: 15, size: 50, xp: 1, shell: 0.12, kb: 0.90, isDeer: true
@@ -64,8 +84,15 @@ window.JomonEntities = (() => {
     const dist = Math.max(W, H) * 0.58 + 70 + Math.random() * 110;
     const ex = Math.max(400, Math.min(WORLD_SIZE - 400, p.x + Math.cos(ang) * dist));
     const ey = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + Math.sin(ang) * dist));
-    const elev = getElevation(ex / WORLD_SIZE, ey / WORLD_SIZE);
+    const nx = ex / WORLD_SIZE;
+    const ny = ey / WORLD_SIZE;
+    const elev = getElevation(nx, ny);
     const inWater = elev < sea;
+
+    // 地理・生態区分（北海道 / 東北以北 / 沖縄・奄美）
+    const isHokkaido = ny < 0.235;
+    const isTohokuOrNorth = ny <= 0.46 && nx >= 0.64;
+    const isOkinawaAmami = nx <= 0.18 && ny >= 0.80;
 
     if (sec >= 200 && inWater && !forcedSprite && Math.random() < 0.045) {
       const wAng = Math.atan2(p.y - ey, p.x - ex) + (Math.random() - 0.5) * 0.5;
@@ -84,25 +111,66 @@ window.JomonEntities = (() => {
       return;
     }
 
+    // 鬼界アカホヤ噴火期（440〜520秒）は混乱による他集落の襲撃者が混ざる
+    if (!inWater && !forcedSprite && sec >= 440 && sec < 520 && Math.random() < 0.14) {
+      const isFemale = Math.random() < 0.5;
+      state.enemies.push({
+        x: ex, y: ey,
+        hp: 48 + sec * 0.12, maxHp: 48 + sec * 0.12,
+        spd: 94, r: 16, sprite: isFemale ? 'raider_girl' : 'raider_boy', size: 52,
+        xpVal: 3, shellChance: 0.65,
+        kbResist: 0.68, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 100,
+        shootTimer: 1.0 + Math.random() * 1.2,
+        isBoss: false, isRaider: true, isElite: false,
+        facingLeft: Math.cos(ang) > 0, flashTimer: 0
+      });
+      return;
+    }
+
     let t;
     if (forcedSprite) {
-      t = ENEMY_TYPES.find(item => item.sprite === forcedSprite) || DEER_TYPE;
+      const allKnown = [...ENEMY_TYPES, BROWN_BEAR_TYPE, MAMUSHI_TYPE, HABU_TYPE, BYOREI_TYPE, ...MARINE_ENEMY_TYPES, SEA_LION_TYPE, DEER_TYPE, DOLPHIN_TYPE];
+      t = allKnown.find(item => item.sprite === forcedSprite) || DEER_TYPE;
     } else if (inWater) {
-      if (Math.random() < 0.24) t = DOLPHIN_TYPE;
-      else {
-        const marinePool = sec < 100
-          ? MARINE_ENEMY_TYPES.filter(item => item.sprite !== 'orca' && item.sprite !== 'sea_lion')
-          : MARINE_ENEMY_TYPES;
+      if (Math.random() < 0.24) {
+        t = DOLPHIN_TYPE;
+      } else {
+        const marinePool = MARINE_ENEMY_TYPES.filter(item => sec >= 200 || item.sprite !== 'orca');
+        if (sec >= 200 && isTohokuOrNorth) marinePool.push(SEA_LION_TYPE);
         t = marinePool[Math.floor(Math.random() * marinePool.length)];
       }
     } else {
-      if (Math.random() < 0.22) {
+      const deerRate = elev < 0.34 ? 0.28 : 0.16;
+      if (Math.random() < deerRate) {
         t = DEER_TYPE;
+      } else if (isLate) {
+        const latePool = LATE_ENEMY_TYPES.map(item => (item.sprite === 'bear' && isHokkaido) ? { ...BROWN_BEAR_TYPE, hp: 135, spd: 78 } : item);
+        t = latePool[Math.floor(Math.random() * latePool.length)];
+      } else if (sec < 100) {
+        // 草創期：イノシシ・オオカミ中心（平地はオオカミ多め）
+        const earlyPool = elev < 0.34 ? [ENEMY_TYPES[0], ENEMY_TYPES[1], ENEMY_TYPES[1]] : [ENEMY_TYPES[0], ENEMY_TYPES[1]];
+        t = earlyPool[Math.floor(Math.random() * earlyPool.length)];
       } else {
-        const basePool = isLate ? LATE_ENEMY_TYPES : ENEMY_TYPES;
-        const pool = sec < 100
-          ? basePool.filter(item => item.sprite !== 'bear' && item.sprite !== 'brown_bear')
-          : basePool;
+        // 早期以降：地域・地形・時代に応じて段階的に出現
+        const bearType = isHokkaido ? BROWN_BEAR_TYPE : ENEMY_TYPES[2];
+        const snakeType = isOkinawaAmami ? HABU_TYPE : MAMUSHI_TYPE;
+        const pool = [ENEMY_TYPES[0], ENEMY_TYPES[1], bearType, snakeType];
+
+        // 地形（バイオーム）による重み付け
+        if (elev >= 0.42) {
+          pool.push(bearType, bearType); // 山岳はクマ多め
+        } else if (elev >= 0.34) {
+          pool.push(ENEMY_TYPES[0], snakeType); // 森林はイノシシ・ヘビ多め
+        } else {
+          pool.push(ENEMY_TYPES[1], ENEMY_TYPES[1]); // 平地はオオカミ多め
+        }
+
+        // 後期（680〜840秒）：オオカミの群れ＆まれに病霊の前兆
+        if (sec >= 680) {
+          pool.push(ENEMY_TYPES[1]);
+          if (Math.random() < 0.12) pool.push(BYOREI_TYPE);
+        }
+
         t = pool[Math.floor(Math.random() * pool.length)];
       }
     }
@@ -112,7 +180,16 @@ window.JomonEntities = (() => {
     const eliteChance = (isDeerLike || sec < 200) ? 0 : Math.min(0.28, 0.05 + sec / 3200);
     const isElite = !isDeerLike && sec >= 200 && Math.random() < eliteChance;
 
-    const isSuperRedBear = isElite && t.sprite === 'bear' && sec >= 360 && Math.random() < 0.35;
+    const isBearSprite = t.sprite === 'bear' || t.sprite === 'brown_bear';
+    let isSuperRedBear = false;
+    if (isElite && isBearSprite) {
+      if (sec >= 520) {
+        isSuperRedBear = Math.random() < 0.35;
+      } else if (sec >= 440 && !state.akahoyaRedBearSpawned) {
+        isSuperRedBear = true;
+        state.akahoyaRedBearSpawned = true;
+      }
+    }
     const isWhiteOrca = isElite && t.sprite === 'orca' && Math.random() < 0.35;
     const isGoldenSeaLion = isElite && t.sprite === 'sea_lion' && Math.random() < 0.35;
 

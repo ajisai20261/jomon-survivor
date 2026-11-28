@@ -259,6 +259,8 @@
       akahoyaWarned: false, kaishinWarned: false, lateWarned: false,
       rush180Done: false, rush420Done: false,
       rush600Done: false, rush780Done: false, rush920Done: false,
+      akahoyaRedBearSpawned: false,
+      miniRushTimer: 120,
       rerollsLeft: saveData.rerollLv || 0,
       banishesLeft: saveData.banishLv || 0,
       banishedIds: new Set(),
@@ -673,6 +675,46 @@
       if (roomLeft > 0) {
         const spawnCnt = Math.min(batchCount, roomLeft);
         for (let i = 0; i < spawnCnt; i++) spawnEnemy(state, W, H, diff, isLate);
+      }
+
+      if (sec >= 110 && sec >= state.miniRushTimer && !state.activeBoss && roomLeft > 4) {
+        state.miniRushTimer = sec + 42 + Math.random() * 14;
+        const baseAng = Math.random() * Math.PI * 2;
+        const roll = Math.random();
+        if (inWater && sec >= 200) {
+          const isNorth = (p.y / WORLD_SIZE) <= 0.46 && (p.x / WORLD_SIZE) >= 0.64;
+          const marineSp = isNorth && Math.random() < 0.5 ? 'sea_lion' : 'shark';
+          const cnt = Math.min(10, roomLeft);
+          UI.showBanner('【海の群れ】沿岸から海の猛者が一斉に迫る！', 3200);
+          for (let i = 0; i < cnt; i++) {
+            const a = baseAng + (i - (cnt - 1) / 2) * 0.14;
+            spawnEnemy(state, W, H, diff, isLate, a, marineSp);
+          }
+        } else if (roll < 0.5) {
+          const half = Math.min(6, Math.floor(roomLeft / 2));
+          UI.showBanner('【挟み撃ち】オオカミの群れが左右から迫る！', 3200);
+          for (let i = 0; i < half; i++) {
+            const spread = (i - (half - 1) / 2) * 0.16;
+            spawnEnemy(state, W, H, diff, isLate, baseAng + spread, 'wolf');
+            spawnEnemy(state, W, H, diff, isLate, baseAng + Math.PI + spread, 'wolf');
+          }
+        } else {
+          const cnt = Math.min(12, Math.max(6, Math.floor(roomLeft * 0.6)));
+          const stampSp = Math.random() < 0.6 ? 'deer' : 'boar';
+          UI.showBanner(
+            stampSp === 'deer'
+              ? '【一方向スタンピード】シカの群れが一斉に駆け抜ける！'
+              : '【突進の波】イノシシの群れが片側から押し寄せる！',
+            3200
+          );
+          for (let i = 0; i < cnt; i++) {
+            const a = baseAng + (i - (cnt - 1) / 2) * 0.11;
+            spawnEnemy(state, W, H, diff, isLate, a, stampSp);
+          }
+          if (stampSp === 'deer') {
+            for (const e of state.enemies) { if (e.isDeer) e.isStampeding = true; }
+          }
+        }
       }
     }
 
