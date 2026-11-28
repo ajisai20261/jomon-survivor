@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>縄文サバイバー 〜1,000秒・日本列島1万年の旅〜</title>
+<title>縄文サバイバー 〜日本列島１００００年サバイバルアクション〜</title>
 <style>
   * {
     box-sizing: border-box;
@@ -273,18 +273,18 @@
     text-align: center; max-width: 560px; width: 100%; padding: 14px 18px;
     max-height: 94vh; overflow-y: auto;
   }
-  .title-sub { font-size: 12px; letter-spacing: 0.16em; color: #fbbf24; margin-bottom: 6px; font-family: sans-serif; }
+  .title-sub { font-size: 12px; letter-spacing: 0.14em; color: #fbbf24; margin-bottom: 6px; font-family: sans-serif; font-weight: bold; }
   .title-main {
     font-size: clamp(28px, 6vw, 44px); font-weight: bold; color: #fef3c7;
     text-shadow: 0 4px 18px rgba(217, 119, 6, 0.65); margin: 0 0 8px; line-height: 1.2;
   }
-  .title-desc { font-size: 13px; color: #d6d3d1; line-height: 1.6; margin-bottom: 12px; font-family: sans-serif; }
+  .title-desc { font-size: 13px; color: #d6d3d1; line-height: 1.65; margin-bottom: 12px; font-family: sans-serif; }
 
   .char-select-row {
     display: flex; gap: 10px; justify-content: center; margin-bottom: 12px; flex-wrap: wrap;
   }
   .char-card {
-    flex: 1 1 150px; max-width: 230px; background: rgba(28, 25, 23, 0.9);
+    flex: 1 1 140px; max-width: 210px; background: rgba(28, 25, 23, 0.9);
     border: 2px solid #57534e; border-radius: 12px; padding: 10px; cursor: pointer;
     transition: all 0.15s; text-align: center; font-family: sans-serif;
   }
@@ -298,8 +298,6 @@
     display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
   .char-name { font-size: 14px; font-weight: bold; color: #fef3c7; }
-  .char-role { font-size: 11px; color: #fbbf24; margin-top: 2px; }
-  .char-perk { font-size: 11px; color: #d6d3d1; margin-top: 4px; line-height: 1.35; }
 
   .spawn-select-box {
     margin: 0 auto 10px; max-width: 440px; background: rgba(28, 25, 23, 0.88);
@@ -318,15 +316,19 @@
     padding: 12px 28px; border-radius: 12px; cursor: pointer;
     box-shadow: 0 6px 20px rgba(217, 119, 6, 0.45); font-family: sans-serif;
   }
+  .title-menu-row {
+    display: flex; justify-content: center; align-items: center; gap: 8px;
+    flex-wrap: wrap; margin-top: 6px;
+  }
   .btn-secondary {
     background: rgba(41, 37, 36, 0.9); border: 1px solid #78716c;
     color: #e7e5e4; font-size: 13px; padding: 8px 14px; border-radius: 10px;
-    cursor: pointer; font-family: sans-serif; margin: 4px;
+    cursor: pointer; font-family: sans-serif; margin: 0;
   }
   .btn-danger-outline {
     background: rgba(69, 10, 10, 0.75); border: 1px solid #f87171;
-    color: #fecaca; font-size: 12px; padding: 7px 12px; border-radius: 10px;
-    cursor: pointer; font-family: sans-serif; margin: 4px;
+    color: #fecaca; font-size: 13px; padding: 8px 14px; border-radius: 10px;
+    cursor: pointer; font-family: sans-serif; margin: 0;
   }
 
   .choice-list { display: flex; flex-direction: column; gap: 10px; }
@@ -470,25 +472,21 @@
 
 <div id="titleScreen" class="overlay">
   <div class="title-box">
-    <div class="title-sub">BC 11,000 〜 BC 1,000 ・ 日本列島10,000年サバイバル</div>
+    <div class="title-sub">日本列島１００００年サバイバルアクション</div>
     <h1 class="title-main">縄文サバイバー</h1>
     <p class="title-desc">
-      氷河期の終わりから1,000秒（1万年間）を生き延びろ！<br>
-      ムラを発見して知恵と貝殻を集め、日本列島の夜明けを迎えよう。
+      氷河期の終わりから続く縄文時代１万年（1000秒）を生き抜け！<br>
+      ムラ（縄文遺跡）を発見して知恵と貝を集め新たな時代の夜明けを迎えよう！
     </p>
 
     <div class="char-select-row">
       <div class="char-card selected" id="charBoyCard">
         <div class="char-portrait" id="charBoyPreview"></div>
-        <div class="char-name">ヤマト（狩人）</div>
-        <div class="char-role">初期武器：黒曜石の槍</div>
-        <div class="char-perk">俊敏な足運び＆高い会心率</div>
+        <div class="char-name">ナギ（狩人）</div>
       </div>
       <div class="char-card" id="charGirlCard">
         <div class="char-portrait" id="charGirlPreview"></div>
-        <div class="char-name">スズ（採集の巫女）</div>
-        <div class="char-role">初期武器：投石紐</div>
-        <div class="char-perk">高い最大HP＆堅実な耐久力</div>
+        <div class="char-name">ナミ（巫女）</div>
       </div>
     </div>
 
@@ -505,12 +503,12 @@
     <div style="margin-bottom:10px;">
       <button type="button" class="btn-primary" id="startBtn">1万年の旅に出る</button>
     </div>
-    <div>
+    <div class="title-menu-row">
       <button type="button" class="btn-secondary" id="openShopBtn">🏺 貝塚の祭壇（永続強化）</button>
       <button type="button" class="btn-secondary" id="openMuraBtn">🗺️ 縄文遺跡図鑑（<span id="titleMuraCnt">1</span>/<span id="titleTotalMura">88</span>）</button>
-      <button type="button" class="btn-secondary" id="openHowToBtn">📖 遊び方・時代年表</button>
     </div>
-    <div style="margin-top:6px;">
+    <div class="title-menu-row">
+      <button type="button" class="btn-secondary" id="openHowToBtn">📖 遊び方</button>
       <button type="button" class="btn-danger-outline" id="resetSaveBtn">🗑️ 進行データ初期化</button>
     </div>
   </div>
