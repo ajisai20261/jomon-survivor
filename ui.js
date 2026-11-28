@@ -56,17 +56,20 @@ window.JomonUI = (() => {
   function clearMoveKeys() { Object.keys(keys).forEach(k => { keys[k] = false; }); }
 
   function syncSpeedButtons() {
-    const b1 = document.getElementById('speed1Btn');
-    const b2 = document.getElementById('speed2Btn');
-    if (!b1 || !b2) return;
-    b1.classList.toggle('active', gameSpeed === 1);
-    b2.classList.toggle('active', gameSpeed === 2);
+    const btn = document.getElementById('speedToggleBtn');
+    if (!btn) return;
+    btn.textContent = gameSpeed === 2 ? '速度×2' : '速度×1';
+    btn.classList.toggle('active', gameSpeed === 2);
   }
 
   function setGameSpeed(spd) {
     gameSpeed = spd === 2 ? 2 : 1;
     syncSpeedButtons();
-    showBanner(gameSpeed === 2 ? 'ゲーム速度：2倍速モード' : 'ゲーム速度：1倍速モード', 1600);
+    showBanner(gameSpeed === 2 ? 'ゲーム速度：×2' : 'ゲーム速度：×1', 1500);
+  }
+
+  function toggleGameSpeed() {
+    setGameSpeed(gameSpeed === 2 ? 1 : 2);
   }
 
   function clearKbChoices() {
@@ -273,7 +276,7 @@ window.JomonUI = (() => {
       const cost = isMax ? 0 : it.cost(it.lv);
       const row = document.createElement('div');
       row.className = 'shop-row';
-      row.innerHTML = `<div><div style="font-size:14px;font-weight:bold;color:#fde68a;">${it.name} (Lv.${it.lv}/${it.max})</div><div style="font-size:11.5px;color:#d6d3d1;">${it.desc}</div></div>`;
+      row.innerHTML = `<div><div style="font-size:14px;font-weight:bold;color:#fde68a;">${it.name} (Lv.${it.lv}/${it.max})</div><div style="font-size:12px;color:#d6d3d1;">${it.desc}</div></div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'shop-btn';
@@ -314,8 +317,8 @@ window.JomonUI = (() => {
         `</div>` +
         (isConquered
           ? `<div style="font-size:12px;font-weight:bold;color:#7dd3fc;margin-top:4px;">${lore.title}</div>` +
-            `<div style="font-size:11.5px;color:#e7e5e4;line-height:1.5;margin-top:2px;">${lore.desc}</div>`
-          : `<div style="font-size:11px;color:#a8a29e;margin-top:3px;">未制覇（残り ${Math.max(0, regMuras.length - foundCnt)} 遺跡で地域解説が解放）</div>`);
+            `<div style="font-size:12px;color:#e7e5e4;line-height:1.5;margin-top:2px;">${lore.desc}</div>`
+          : `<div style="font-size:11.5px;color:#a8a29e;margin-top:3px;">未制覇（残り ${Math.max(0, regMuras.length - foundCnt)} 遺跡で地域解説が解放）</div>`);
       regBox.appendChild(card);
     });
 
@@ -327,8 +330,8 @@ window.JomonUI = (() => {
       const card = document.createElement('div');
       card.className = 'mura-card' + (found ? '' : ' locked') + (isHub ? ' hub-mura' : '');
       card.innerHTML = found
-        ? `<div style="font-size:14px;font-weight:bold;color:#fde68a;">${m.name} <span style="font-size:11px;color:#a8a29e;">(${m.region})</span>${isHub ? ' <span style="font-size:10px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;line-height:1.5;">${m.desc}</div>`
-        : `<div style="font-size:13px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(${m.region})</span>${isHub ? ' <span style="font-size:10px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:11.5px;color:#78716c;margin-top:2px;">未発見のムラ（出現目安: ${m.appearSec}秒〜）</div>`;
+        ? `<div style="font-size:14px;font-weight:bold;color:#fde68a;">${m.name} <span style="font-size:11.5px;color:#a8a29e;">(${m.region})</span>${isHub ? ' <span style="font-size:11px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;line-height:1.5;">${m.desc}</div>`
+        : `<div style="font-size:13px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11.5px;">(${m.region})</span>${isHub ? ' <span style="font-size:11px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:11.5px;color:#78716c;margin-top:2px;">未発見のムラ（出現目安: ${m.appearSec}秒〜）</div>`;
       list.appendChild(card);
     });
   }
@@ -431,8 +434,6 @@ window.JomonUI = (() => {
     document.getElementById('lvVal').textContent = p.lv;
     document.getElementById('shellVal').textContent = p.shells;
     document.getElementById('muraVal').textContent = saveData.discoveredMuras.length;
-    const regValEl = document.getElementById('regionVal');
-    if (regValEl) regValEl.textContent = saveData.conqueredRegions.length;
 
     updateEquipSlots(state);
 
@@ -540,14 +541,15 @@ window.JomonUI = (() => {
   }
 
   function initUI(onStartGame, onTogglePause) {
+    const titleMuteBtn = document.getElementById('titleMuteBtn');
+    if (titleMuteBtn) titleMuteBtn.onclick = () => Audio.toggleMute();
+
     document.getElementById('charBoyCard').onclick = () => { Audio.init(); selectChar('boy'); };
     document.getElementById('charGirlCard').onclick = () => { Audio.init(); selectChar('girl'); };
     document.getElementById('startBtn').onclick = () => { Audio.init(); lastEquipSig = ''; onStartGame(); };
 
-    const s1 = document.getElementById('speed1Btn');
-    const s2 = document.getElementById('speed2Btn');
-    if (s1) s1.onclick = () => setGameSpeed(1);
-    if (s2) s2.onclick = () => setGameSpeed(2);
+    const spdToggle = document.getElementById('speedToggleBtn');
+    if (spdToggle) spdToggle.onclick = () => toggleGameSpeed();
     syncSpeedButtons();
 
     const pauseBtn = document.getElementById('hudPauseBtn');
