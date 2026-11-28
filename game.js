@@ -142,6 +142,68 @@
     UI.registerKbChoices([resumeBtn, abortBtn]);
   }
 
+  function openDoguSwitchModal() {
+    if (!state) return;
+    const unlocked = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
+    if (unlocked.length === 0) return;
+
+    state.doguMenuShownOnce = true;
+    const doguBtn = document.getElementById('hudDoguSwitchBtn');
+    if (doguBtn && unlocked.length >= 2) doguBtn.classList.remove('hidden');
+
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    const modal = document.getElementById('levelUpScreen');
+    document.getElementById('levelUpTools').innerHTML = '';
+    modal.querySelector('h2').textContent = '守護土偶の切り替え';
+
+    const list = document.getElementById('choiceList');
+    list.innerHTML = '';
+    const items = [];
+
+    unlocked.forEach(d => {
+      const lv = saveData.doguLevels[d.id] || 1;
+      const isCurrent = state.player.dogu && state.player.dogu.id === d.id;
+      const div = document.createElement('div');
+      div.className = 'choice-item';
+      if (isCurrent) div.style.borderColor = '#38bdf8';
+      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:${isCurrent ? '#7dd3fc' : '#fde68a'};">${d.name} Lv.${lv} ${isCurrent ? '（装備中）' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${d.desc}</div>`;
+      div.onclick = () => {
+        saveData.equippedDogu = d.id;
+        save();
+        state.player.dogu = { ...d, lv, timer: 1.2 };
+        Audio.seDoguMagic(d.id);
+        modal.querySelector('h2').textContent = '縄文の知恵を授かる';
+        modal.classList.add('hidden');
+        UI.clearKbChoices();
+        state.paused = false; lastTime = performance.now();
+        UI.showBanner(`守護土偶を【${d.name} Lv.${lv}】に切り替えた！`, 3200);
+      };
+      list.appendChild(div);
+      items.push(div);
+    });
+
+    const keepBtn = document.createElement('div');
+    keepBtn.className = 'choice-item';
+    keepBtn.innerHTML = `<div style="font-size:14px;color:#a8a29e;text-align:center;">今のまま旅を続ける</div>`;
+    keepBtn.onclick = () => {
+      modal.querySelector('h2').textContent = '縄文の知恵を授かる';
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      state.paused = false; lastTime = performance.now();
+    };
+    list.appendChild(keepBtn);
+    items.push(keepBtn);
+
+    modal.classList.remove('hidden');
+    UI.registerKbChoices(items);
+  }
+
+  UI.onBossDefeatedDoguMenu = () => {
+    openDoguSwitchModal();
+  };
+
   function startGame() {
     document.getElementById('titleScreen').classList.add('hidden');
     document.getElementById('openingScreen').classList.add('hidden');
@@ -181,6 +243,7 @@
 
     state = {
       paused: false,
+      doguMenuShownOnce: false,
       elapsed: 0,
       shake: 0,
       hitstop: 0,
@@ -235,7 +298,11 @@
       spawnTimer: 0.8, bossIndex: 0, activeBoss: null
     };
 
-    document.getElementById('hudDoguSwitchBtn').onclick = () => openDoguSwitchModal(false);
+    const hudDoguBtn = document.getElementById('hudDoguSwitchBtn');
+    if (hudDoguBtn) {
+      hudDoguBtn.classList.add('hidden');
+      hudDoguBtn.onclick = () => openDoguSwitchModal();
+    }
 
     UI.showEraToast('【縄文草創期】紀元前11,000年・日本列島の旅が始まった！', 4200);
     UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);
@@ -391,69 +458,9 @@
     }
   }
 
-  function openDoguSwitchModal(isEraShift = false, eraName = '') {
-    if (!state) return;
-    const unlocked = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
-    if (unlocked.length === 0) return;
-
-    state.paused = true;
-    UI.clearMoveKeys();
-    resetPointerStick();
-    const modal = document.getElementById('levelUpScreen');
-    document.getElementById('levelUpTools').innerHTML = '';
-    modal.querySelector('h2').textContent = isEraShift
-      ? `${eraName}：守護土偶を切り替える？`
-      : '守護土偶の切り替え';
-
-    const list = document.getElementById('choiceList');
-    list.innerHTML = '';
-    const items = [];
-
-    unlocked.forEach(d => {
-      const lv = saveData.doguLevels[d.id] || 1;
-      const isCurrent = state.player.dogu && state.player.dogu.id === d.id;
-      const div = document.createElement('div');
-      div.className = 'choice-item';
-      if (isCurrent) div.style.borderColor = '#38bdf8';
-      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:${isCurrent ? '#7dd3fc' : '#fde68a'};">${d.name} Lv.${lv} ${isCurrent ? '（装備中）' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${d.desc}</div>`;
-      div.onclick = () => {
-        saveData.equippedDogu = d.id;
-        save();
-        state.player.dogu = { ...d, lv, timer: 1.2 };
-        Audio.seDoguMagic(d.id);
-        modal.querySelector('h2').textContent = '縄文の知恵を授かる';
-        modal.classList.add('hidden');
-        UI.clearKbChoices();
-        state.paused = false; lastTime = performance.now();
-        UI.showBanner(`守護土偶を【${d.name} Lv.${lv}】に切り替えた！`, 3200);
-      };
-      list.appendChild(div);
-      items.push(div);
-    });
-
-    const keepBtn = document.createElement('div');
-    keepBtn.className = 'choice-item';
-    keepBtn.innerHTML = `<div style="font-size:14px;color:#a8a29e;text-align:center;">今のまま旅を続ける</div>`;
-    keepBtn.onclick = () => {
-      modal.querySelector('h2').textContent = '縄文の知恵を授かる';
-      modal.classList.add('hidden');
-      UI.clearKbChoices();
-      state.paused = false; lastTime = performance.now();
-    };
-    list.appendChild(keepBtn);
-    items.push(keepBtn);
-
-    modal.classList.remove('hidden');
-    UI.registerKbChoices(items);
-  }
-
-  function handleEraShift(eraLabel, subText, offerDoguSwitch) {
+  function handleEraShift(eraLabel, subText) {
     UI.showEraToast(`【${eraLabel}】${subText}`, 4800);
     UI.showMajorCutin('ERA SHIFT', eraLabel, subText, false, 3800);
-    const unlocked = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
-    if (offerDoguSwitch && unlocked.length >= 2) {
-      openDoguSwitchModal(true, eraLabel);
-    }
   }
 
   function update(dt, rawDt = dt) {
@@ -498,37 +505,31 @@
 
     if (sec >= 100 && !state.earlyWarned) {
       state.earlyWarned = true;
-      handleEraShift('縄文早期', '温暖化が進み、定住と貝塚の時代が始まった！', true);
-      if (state.paused) return;
+      handleEraShift('縄文早期', '温暖化が進み、定住と貝塚の時代が始まった！');
     }
     if (sec >= 200 && !state.kaishinWarned) {
       state.kaishinWarned = true;
-      handleEraShift('縄文前期・縄文海進', '海面が上昇！沿岸や携帯の丸木舟を活用せよ！', true);
+      handleEraShift('縄文前期・縄文海進', '海面が上昇！沿岸や携帯の丸木舟を活用せよ！');
       UI.showBanner('【縄文海進】海面が上昇！沿岸の「丸木舟」やムラの呪術師を活用せよ！', 5000);
-      if (state.paused) return;
     }
     if (sec >= 440 && !state.akahoyaWarned) {
       state.akahoyaWarned = true; state.shake = 14;
-      handleEraShift('鬼界アカホヤ大噴火', '火山灰が列島を襲う！近くのムラへ避難せよ！', true);
+      handleEraShift('鬼界アカホヤ大噴火', '火山灰が列島を襲う！近くのムラへ避難せよ！');
       UI.showBanner('【鬼界アカホヤ噴火】火山灰が列島を襲う！近くのムラ（竪穴住居）へ避難せよ！', 5500);
-      if (state.paused) return;
     }
     if (sec >= 520 && !state.midWarned) {
       state.midWarned = true;
-      handleEraShift('縄文中期', '火山灰が晴れ、火焔土器とクリ林が栄える最盛期へ！', true);
-      if (state.paused) return;
+      handleEraShift('縄文中期', '火山灰が晴れ、火焔土器とクリ林が栄える最盛期へ！');
     }
     if (sec >= 680 && !state.postMidWarned) {
       state.postMidWarned = true;
-      handleEraShift('縄文後期', '気候が冷涼化し、環状列石と石剣・土面の祭祀文化が広まった！', true);
+      handleEraShift('縄文後期', '気候が冷涼化し、環状列石と石剣・土面の祭祀文化が広まった！');
       UI.showBanner('【縄文後期】新たなムラが出現！祭祀と交易のネットワークを広げよ！', 4800);
-      if (state.paused) return;
     }
     if (sec >= 840 && !state.lateWarned) {
       state.lateWarned = true;
-      handleEraShift('縄文晩期', '厳冬と『病霊』が蔓延…土偶の祈りで生き抜け！', true);
+      handleEraShift('縄文晩期', '厳冬と『病霊』が蔓延…土偶の祈りで生き抜け！');
       UI.showBanner('【縄文晩期・寒冷化】厳しい冬と『病霊』が蔓延…土偶の祈りで生き抜け！', 5000);
-      if (state.paused) return;
     }
 
     if (sec >= 180 && !state.rush180Done) {
