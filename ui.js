@@ -464,7 +464,7 @@ window.JomonUI = (() => {
     const doguBtn = document.getElementById('hudDoguSwitchBtn');
     if (doguBtn) {
       const unlockedCnt = Object.values(saveData.doguLevels || {}).filter(lv => lv > 0).length;
-      const showDoguBtn = !!(state.doguMenuShownOnce && unlockedCnt >= 2);
+      const showDoguBtn = !!(state.doguMenuShownOnce && unlockedCnt >= 1);
       doguBtn.classList.toggle('hidden', !showDoguBtn);
     }
 

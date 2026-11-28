@@ -154,7 +154,7 @@
 
     state.doguMenuShownOnce = true;
     const doguBtn = document.getElementById('hudDoguSwitchBtn');
-    if (doguBtn && unlocked.length >= 2) doguBtn.classList.remove('hidden');
+    if (doguBtn && unlocked.length >= 1) doguBtn.classList.remove('hidden');
 
     state.paused = true;
     UI.clearMoveKeys();
@@ -309,7 +309,6 @@
       hudDoguBtn.onclick = () => openDoguSwitchModal();
     }
 
-    UI.showEraToast('【縄文草創期】紀元前11,000年・日本列島の旅が始まった！', 4200);
     UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);
     UI.showBanner(`${startMura.name} から旅が始まった！${UI.getGameSpeed() === 2 ? '（速度×2）' : ''}`, 3500);
 
@@ -464,7 +463,6 @@
   }
 
   function handleEraShift(eraLabel, subText) {
-    UI.showEraToast(`【${eraLabel}】${subText}`, 4800);
     UI.showMajorCutin('ERA SHIFT', eraLabel, subText, false, 3800);
   }
 

@@ -254,9 +254,9 @@ window.JomonEntities = (() => {
             4500
           );
 
-          // 解放済み土偶が2つ以上ある場合、ボス撃破後に切り替えメニューを開き、以降は右上の土偶ボタンを常時表示
+          // 解放済み土偶が1つ以上ある場合、ボス撃破後に切り替えメニューを開き、以降は右上の土偶ボタンを常時表示
           const unlockedDogus = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
-          if (unlockedDogus.length >= 2 && typeof UI.onBossDefeatedDoguMenu === 'function') {
+          if (unlockedDogus.length >= 1 && typeof UI.onBossDefeatedDoguMenu === 'function') {
             UI.onBossDefeatedDoguMenu();
           }
         }
