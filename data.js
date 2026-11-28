@@ -319,13 +319,15 @@ window.JomonData = (() => {
       return { type: 'canoe', wx, wy, key: `${gx}_${gy}` };
     }
 
-    if (r > 0.11) return null;
-
-    if (elev >= 0.42 && elev < 0.65 && rSub < 0.25) {
-      return { type: 'obsidian', wx, wy, key: `${gx}_${gy}` };
-    }
-    if (elev >= 0.28 && elev < 0.46 && rSub < 0.55) {
+    // クリの木（回復）の出現率を約2倍に引き上げ
+    if (elev >= 0.26 && elev < 0.48 && r < 0.072) {
       return { type: 'chestnut', wx, wy, key: `${gx}_${gy}` };
+    }
+
+    if (r > 0.145) return null;
+
+    if (elev >= 0.42 && elev < 0.65 && rSub < 0.30) {
+      return { type: 'obsidian', wx, wy, key: `${gx}_${gy}` };
     }
     if (elev >= sea + 0.015 && elev < 0.44) {
       return { type: 'pot', wx, wy, key: `${gx}_${gy}` };
