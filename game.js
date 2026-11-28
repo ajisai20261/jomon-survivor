@@ -290,8 +290,8 @@
           axe: 0,
           sling: isBoy ? 0 : 1,
           doki: isBoy ? 0 : 1,
-          bow: 0,
-          dog: isBoy ? 1 : 0,
+          bow: isBoy ? 1 : 0,
+          dog: 0,
           canoe_gear: 0,
           boots: 0,
           mask: 0,
@@ -539,9 +539,17 @@
 
     if (sec >= 180 && !state.rush180Done) {
       state.rush180Done = true; state.shake = 10;
-      UI.showBanner('【大群襲来！】イノシシ・サメとパニック状態のシカ・イルカの超大群！', 4200);
-      for (let i = 0; i < 36; i++) spawnEnemy(state, W, H, 1.3, false, (Math.PI * 2 / 36) * i, 'boar');
-      for (let i = 0; i < 18; i++) spawnEnemy(state, W, H, 1.3, false, (Math.PI * 2 / 18) * i + 0.12, 'deer');
+      UI.showBanner('【大群襲来！】進行方向にイノシシとシカの超大群が現れた！', 4200);
+      const rushBase = p.lastMoveAng || 0;
+      const rushArc = (Math.PI * 4) / 3; // 進行方向中心に約240度
+      for (let i = 0; i < 36; i++) {
+        const a = rushBase - rushArc / 2 + (rushArc / 35) * i;
+        spawnEnemy(state, W, H, 1.3, false, a, 'boar');
+      }
+      for (let i = 0; i < 18; i++) {
+        const a = rushBase - rushArc / 2 + (rushArc / 17) * i + 0.08;
+        spawnEnemy(state, W, H, 1.3, false, a, 'deer');
+      }
       for (const e of state.enemies) { if (e.isDeer) e.isStampeding = true; }
     }
     if (sec >= 420 && !state.rush420Done) {
