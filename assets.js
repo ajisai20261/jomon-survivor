@@ -1,5 +1,5 @@
 // =========================================================================
-// assets.js : アセット管理・事前ティントキャッシュ・スプライト・ランドマーク描画
+// assets.js : アセット管理・事前ティントキャッシュ・スプライト・紙芝居描画
 // =========================================================================
 window.JomonAssets = (() => {
   const PAL = {
@@ -57,7 +57,6 @@ window.JomonAssets = (() => {
   const TILE_PATTERNS = {};
   const TINT_CACHE = new Map();
 
-  // 毎フレームの ctx.filter を廃止し、オフスクリーンキャンバスに1度だけ色調を焼き付けて再利用
   function getTintedSource(key, tintColor, alpha = 0.45) {
     const asset = ASSETS[key];
     if (!asset) return null;
@@ -105,7 +104,6 @@ window.JomonAssets = (() => {
     img.onload = () => {
       if (img.naturalWidth > 0) {
         ASSETS[key] = { source: img, w: img.naturalWidth, h: img.naturalHeight, url: fileUrl, isExternal: true };
-        // 外部画像が差し替わった際は古いティントキャッシュをクリア
         for (const ck of TINT_CACHE.keys()) {
           if (ck.startsWith(`${key}|`)) TINT_CACHE.delete(ck);
         }
@@ -364,29 +362,53 @@ window.JomonAssets = (() => {
     }
 
     if (type === 'prologue') {
+      // 夜明けの空と地平線の光
       const g = x.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#1e1b4b'); g.addColorStop(0.55, '#9a3412'); g.addColorStop(1, '#cbd5e1');
-      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      g.addColorStop(0, '#0f172a');
+      g.addColorStop(0.45, '#7c2d12');
+      g.addColorStop(0.78, '#f59e0b');
+      g.addColorStop(1, '#1c1917');
+      x.fillStyle = g;
+      x.fillRect(0, 0, W, H);
 
-      x.fillStyle = '#334155';
+      // 地平線から差し込む朝日の光筋
+      x.save();
+      const rayGrad = x.createRadialGradient(W * 0.5, H * 0.68, 8, W * 0.5, H * 0.68, W * 0.65);
+      rayGrad.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
+      rayGrad.addColorStop(0.4, 'rgba(251, 146, 60, 0.22)');
+      rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      x.fillStyle = rayGrad;
+      x.fillRect(0, 0, W, H);
+
+      for (let r = -3; r <= 3; r++) {
+        x.fillStyle = 'rgba(254, 240, 138, 0.07)';
+        x.beginPath();
+        x.moveTo(W * 0.5, H * 0.68);
+        x.lineTo(W * 0.5 + r * 52 - 18, 0);
+        x.lineTo(W * 0.5 + r * 52 + 18, 0);
+        x.closePath();
+        x.fill();
+      }
+      x.restore();
+
+      // 遠景の山並み
+      x.fillStyle = '#292524';
       x.beginPath();
-      x.moveTo(0, H * 0.68); x.lineTo(W * 0.25, H * 0.44); x.lineTo(W * 0.52, H * 0.65);
-      x.lineTo(W * 0.80, H * 0.42); x.lineTo(W, H * 0.64); x.lineTo(W, H); x.lineTo(0, H);
+      x.moveTo(0, H * 0.72);
+      x.lineTo(W * 0.22, H * 0.45);
+      x.lineTo(W * 0.46, H * 0.64);
+      x.lineTo(W * 0.72, H * 0.41);
+      x.lineTo(W, H * 0.63);
+      x.lineTo(W, H); x.lineTo(0, H);
       x.closePath(); x.fill();
 
-      x.fillStyle = '#1e1b18';
-      x.beginPath();
-      x.ellipse(W * 0.58, H * 0.63, 95, 58, -0.08, 0, Math.PI * 2);
-      x.fill();
-      x.strokeStyle = '#f8fafc'; x.lineWidth = 5;
-      x.beginPath(); x.moveTo(W * 0.65, H * 0.65); x.quadraticCurveTo(W * 0.73, H * 0.70, W * 0.75, H * 0.60); x.stroke();
-      x.strokeStyle = '#1e1b18'; x.lineWidth = 10;
-      x.beginPath(); x.moveTo(W * 0.66, H * 0.62); x.quadraticCurveTo(W * 0.71, H * 0.72, W * 0.69, H * 0.78); x.stroke();
-      [0.52, 0.56, 0.61, 0.64].forEach(lx => {
-        x.fillRect(W * lx - 7, H * 0.66, 14, 42);
-      });
+      // 手前の大地と焚き火
+      x.fillStyle = '#141210';
+      x.fillRect(0, H * 0.74, W, H * 0.26);
 
-      drawEntity(x, 'boy', W * 0.26, H * 0.74, 120, { shadow: true });
+      drawEntity(x, 'fire', W * 0.5, H * 0.74, 46, { shadow: false });
+      drawEntity(x, 'boy', W * 0.34, H * 0.73, 98, { shadow: true });
+      drawEntity(x, 'girl', W * 0.66, H * 0.73, 98, { flip: true, shadow: true });
     } else {
       const g = x.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#0284c7'); g.addColorStop(0.5, '#fde047'); g.addColorStop(1, '#ca8a04');
