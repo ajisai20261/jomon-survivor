@@ -52,6 +52,7 @@
   initAssets((loadedKey) => {
     if (loadedKey && loadedKey.startsWith('tile_')) World.clearTerrainCache();
     UI.refreshPreviewIcons();
+    UI.renderOpening();
     if (!document.getElementById('titleScreen').classList.contains('hidden')) UI.renderTitle();
   });
 
@@ -141,41 +142,9 @@
     UI.registerKbChoices([resumeBtn, abortBtn]);
   }
 
-  function openOpeningSequence(startMura, onComplete) {
-    state.paused = true;
-    UI.clearMoveKeys();
-    resetPointerStick();
-
-    const modal = document.getElementById('openingScreen');
-    const storyEl = document.getElementById('openingStoryText');
-    const btn = document.getElementById('startJourneyBtn');
-
-    renderStoryIllustration('openingVisualCanvas', 'prologue');
-    storyEl.textContent =
-      `氷河期が終わりを告げた紀元前11,000年──。\n` +
-      `マンモスたちが姿を消し、深い森と豊かな海が列島を包み込み始めた。\n\n` +
-      `あなたは「${startMura.name}（${startMura.region}）」から1,000秒（1万年間）の旅に出る。\n` +
-      `縄文海進、鬼界アカホヤ大噴火、そして後期・晩期の試練を生き延び、列島のムラと知恵を紡ぎだせ！`;
-
-    const finishOpening = () => {
-      modal.classList.add('hidden');
-      UI.clearKbChoices();
-      if (!state) return;
-      state.paused = false;
-      lastTime = performance.now();
-      UI.showEraToast('【縄文草創期】紀元前11,000年・日本列島の旅が始まった！', 4200);
-      UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);
-      UI.showBanner(`${startMura.name} から1万年の旅が始まった！${UI.getGameSpeed() === 2 ? '（2倍速モード）' : ''}`, 3500);
-      if (typeof onComplete === 'function') onComplete();
-    };
-
-    btn.onclick = finishOpening;
-    modal.classList.remove('hidden');
-    UI.registerKbChoices([btn]);
-  }
-
   function startGame() {
     document.getElementById('titleScreen').classList.add('hidden');
+    document.getElementById('openingScreen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
     document.getElementById('totalMuraHud').textContent = MURAS.length;
     UI.syncSpeedButtons();
@@ -268,16 +237,17 @@
 
     document.getElementById('hudDoguSwitchBtn').onclick = () => openDoguSwitchModal(false);
 
+    UI.showEraToast('【縄文草創期】紀元前11,000年・日本列島の旅が始まった！', 4200);
+    UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);
+    UI.showBanner(`${startMura.name} から旅が始まった！${UI.getGameSpeed() === 2 ? '（速度×2）' : ''}`, 3500);
+
     lastTime = performance.now();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
-
-    openOpeningSequence(startMura);
   }
 
   UI.initUI(startGame, togglePause);
 
-  // フローティング仮想ジョイスティック（マルチタッチpointerId識別・基準点追従・アナログ出力）
   const pointer = {
     active: false,
     pointerId: null,
@@ -317,7 +287,6 @@
     const maxR = pointer.maxR;
 
     if (d > maxR * 1.45) {
-      // 指を大きく滑らせた場合は外周リングが指に追従する
       const ang = Math.atan2(vy, vx);
       pointer.startX = e.clientX - Math.cos(ang) * maxR;
       pointer.startY = e.clientY - Math.sin(ang) * maxR;
