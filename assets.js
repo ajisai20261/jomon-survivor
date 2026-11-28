@@ -56,12 +56,23 @@ window.JomonAssets = (() => {
   const ASSETS = {};
   const TILE_PATTERNS = {};
   const TINT_CACHE = new Map();
+  const MAX_TINT_CACHE = 64;
+
+  function releaseCanvas(c) {
+    if (c) { c.width = 0; c.height = 0; }
+  }
 
   function getTintedSource(key, tintColor, alpha = 0.45) {
     const asset = ASSETS[key];
     if (!asset) return null;
     const cacheKey = `${key}|${tintColor}|${alpha}`;
     if (TINT_CACHE.has(cacheKey)) return TINT_CACHE.get(cacheKey);
+
+    if (TINT_CACHE.size >= MAX_TINT_CACHE) {
+      const oldestKey = TINT_CACHE.keys().next().value;
+      releaseCanvas(TINT_CACHE.get(oldestKey));
+      TINT_CACHE.delete(oldestKey);
+    }
 
     const c = document.createElement('canvas');
     c.width = asset.w;
@@ -105,7 +116,10 @@ window.JomonAssets = (() => {
       if (img.naturalWidth > 0) {
         ASSETS[key] = { source: img, w: img.naturalWidth, h: img.naturalHeight, url: fileUrl, isExternal: true };
         for (const ck of TINT_CACHE.keys()) {
-          if (ck.startsWith(`${key}|`)) TINT_CACHE.delete(ck);
+          if (ck.startsWith(`${key}|`)) {
+            releaseCanvas(TINT_CACHE.get(ck));
+            TINT_CACHE.delete(ck);
+          }
         }
         if (key.startsWith('tile_')) buildMirroredPattern(key, img);
         if (onReady) onReady(key);

@@ -14,28 +14,37 @@ window.JomonWorld = (() => {
   let lastTerrainSig = '';
   const gimmickCooldowns = new Map();
 
-  function clearTerrainCache() {
+  function releaseChunkCache() {
+    for (const c of terrainChunkCache.values()) {
+      if (c) { c.width = 0; c.height = 0; }
+    }
     terrainChunkCache.clear();
+  }
+
+  function clearTerrainCache() {
+    releaseChunkCache();
   }
 
   function resetWorldState() {
     gimmickCooldowns.clear();
-    terrainChunkCache.clear();
+    releaseChunkCache();
   }
 
   function getTerrainChunk(cx, cy, sea, isAkahoya, isLate, isPostMid, isMidAutumn) {
     const seaBucket = Math.round(sea * 200);
     const sig = `${seaBucket}|${isAkahoya ? 1 : 0}|${isLate ? 1 : 0}|${isPostMid ? 1 : 0}|${isMidAutumn ? 1 : 0}`;
     if (sig !== lastTerrainSig) {
-      terrainChunkCache.clear();
+      releaseChunkCache();
       lastTerrainSig = sig;
     }
 
     const key = `${cx}_${cy}`;
     if (terrainChunkCache.has(key)) return terrainChunkCache.get(key);
 
-    if (terrainChunkCache.size > 48) {
+    if (terrainChunkCache.size >= 28) {
       const oldest = terrainChunkCache.keys().next().value;
+      const oldCanvas = terrainChunkCache.get(oldest);
+      if (oldCanvas) { oldCanvas.width = 0; oldCanvas.height = 0; }
       terrainChunkCache.delete(oldest);
     }
 

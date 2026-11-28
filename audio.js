@@ -23,7 +23,9 @@ window.JomonAudio = (() => {
   const extBgmTracks = {};
   const extBgmReady = {};
   const extBgmFailed = {};
+  const extBgmProbing = {};
   let activeExtAudio = null;
+  let activeExtMode = null;
 
   const BGM_CANDIDATES = {
     title: ['assets/bgm_title.mp3', 'assets/bgm_theme.mp3', 'assets/bgm_title.ogg'],
@@ -62,13 +64,25 @@ window.JomonAudio = (() => {
     });
   }
 
+  function releaseExtTrack(mode) {
+    const el = extBgmTracks[mode];
+    if (el) {
+      try { el.pause(); el.removeAttribute('src'); el.load(); } catch (_) {}
+      delete extBgmTracks[mode];
+    }
+    delete extBgmReady[mode];
+    delete extBgmProbing[mode];
+  }
+
   function probeExternalBgm(mode, idx = 0) {
     const list = BGM_CANDIDATES[mode] || [];
     if (idx >= list.length) {
       extBgmFailed[mode] = true;
+      delete extBgmProbing[mode];
       if (bgmPlaying && bgmMode === mode) syncExternalBgm();
       return;
     }
+    extBgmProbing[mode] = true;
     const el = new Audio();
     el.preload = 'auto';
     el.volume = muted ? 0 : EXT_BGM_VOL;
@@ -76,6 +90,7 @@ window.JomonAudio = (() => {
 
     const onLoaded = () => {
       if (extBgmReady[mode]) return;
+      delete extBgmProbing[mode];
       extBgmTracks[mode] = el;
       extBgmReady[mode] = true;
       if (bgmPlaying) syncExternalBgm();
@@ -90,8 +105,6 @@ window.JomonAudio = (() => {
     el.src = list[idx];
     el.load();
   }
-
-  Object.keys(BGM_CANDIDATES).forEach(m => probeExternalBgm(m, 0));
 
   function getResolvedExtTrack(mode) {
     if (extBgmReady[mode] && extBgmTracks[mode]) return extBgmTracks[mode];
@@ -132,6 +145,9 @@ window.JomonAudio = (() => {
       stopExternalBgm();
       return;
     }
+    if (!extBgmReady[bgmMode] && !extBgmFailed[bgmMode] && !extBgmProbing[bgmMode]) {
+      probeExternalBgm(bgmMode, 0);
+    }
     const target = getResolvedExtTrack(bgmMode);
     if (!target) {
       stopExternalBgm();
@@ -145,13 +161,16 @@ window.JomonAudio = (() => {
     bgmTimer = null;
 
     if (activeExtAudio && activeExtAudio !== target) {
+      const prevMode = activeExtMode;
       activeExtAudio.pause();
+      if (prevMode && prevMode !== bgmMode) releaseExtTrack(prevMode);
       applyStartOffset(target, bgmMode);
     } else if (!activeExtAudio) {
       applyStartOffset(target, bgmMode);
     }
 
     activeExtAudio = target;
+    activeExtMode = bgmMode;
     activeExtAudio.loop = true;
     activeExtAudio.volume = muted ? 0 : EXT_BGM_VOL;
     if (!muted) {

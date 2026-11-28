@@ -49,11 +49,16 @@
   let isUserPaused = false;
   let hudTickAccum = 0;
 
+  let assetUiTimer = null;
   initAssets((loadedKey) => {
     if (loadedKey && loadedKey.startsWith('tile_')) World.clearTerrainCache();
-    UI.refreshPreviewIcons();
-    UI.renderOpening();
-    if (!document.getElementById('titleScreen').classList.contains('hidden')) UI.renderTitle();
+    if (assetUiTimer) return;
+    assetUiTimer = setTimeout(() => {
+      assetUiTimer = null;
+      UI.refreshPreviewIcons();
+      UI.renderOpening();
+      if (!document.getElementById('titleScreen').classList.contains('hidden')) UI.renderTitle();
+    }, 60);
   });
 
   function getPortableCanoeMaxFuel(lv) {
