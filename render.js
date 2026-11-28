@@ -1,11 +1,18 @@
 // =========================================================================
-// render.js : メイン画面描画・縄文祭祀陣・武器エフェクト・仮想スティック描画
+// render.js : メイン画面描画・広視野カメラ・縄文祭祀陣・仮想スティック描画
 // =========================================================================
 window.JomonRender = (() => {
   const { WORLD_SIZE, getElevation, getSeaLevel } = window.JomonData;
   const { ASSETS, getTintedSource, drawEntity } = window.JomonAssets;
   const UI = window.JomonUI;
   const World = window.JomonWorld;
+
+  function getCameraZoom(W, H) {
+    const minSide = Math.min(W, H);
+    if (minSide <= 460) return 0.74;
+    if (minSide <= 720) return 0.80;
+    return 0.88;
+  }
 
   function drawPlayerCanoeFallback(ctx, cx, cy, facingLeft, sec) {
     const bob = Math.sin(sec * 7) * 2;
@@ -40,6 +47,7 @@ window.JomonRender = (() => {
     ctx.fillStyle = 'rgba(255, 251, 235, 0.10)';
     ctx.beginPath(); ctx.arc(0, 0, radNow * 0.96, 0, Math.PI * 2); ctx.fill();
 
+    // 1. 外周の環状列石（ストーンサークル・12本の立石）
     ctx.save();
     ctx.rotate(rot * 0.45);
     const stoneCount = 12;
@@ -60,6 +68,7 @@ window.JomonRender = (() => {
     }
     ctx.restore();
 
+    // 2. 二重の縄目リング（撚り紐文様）
     ctx.save();
     ctx.rotate(-rot * 0.7);
     ctx.strokeStyle = color;
@@ -72,6 +81,7 @@ window.JomonRender = (() => {
     ctx.setLineDash([]);
     ctx.restore();
 
+    // 3. 縄文土器の渦巻文・S字隆起文
     ctx.save();
     ctx.rotate(rot);
     const spiralCount = (theme === 'flame' || theme === 'boar') ? 6 : 4;
@@ -94,6 +104,7 @@ window.JomonRender = (() => {
       ctx.stroke();
     }
 
+    // 4. 中心の日時計状組石
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, radNow * 0.22, 0, Math.PI * 2); ctx.stroke();
@@ -118,7 +129,6 @@ window.JomonRender = (() => {
     const ky = pointer.curY;
 
     ctx.save();
-    // 外周ベースリング（半透明・縄文琥珀色）
     ctx.fillStyle = 'rgba(28, 25, 23, 0.36)';
     ctx.beginPath();
     ctx.arc(bx, by, maxR, 0, Math.PI * 2);
@@ -132,7 +142,6 @@ window.JomonRender = (() => {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 中心からノブへのガイドライン
     ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -140,7 +149,6 @@ window.JomonRender = (() => {
     ctx.lineTo(kx, ky);
     ctx.stroke();
 
-    // 内側ノブ（親指つまみ）
     ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
     ctx.strokeStyle = '#fffbeb';
     ctx.lineWidth = 2;
@@ -153,26 +161,34 @@ window.JomonRender = (() => {
 
   function renderFrame(ctx, state, W, H, getPortableCanoeMaxFuel, pointer = null) {
     const p = state.player, sec = state.elapsed;
+    const zoom = getCameraZoom(W, H);
+    const vW = W / zoom;
+    const vH = H / zoom;
+
     const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
     const shakeY = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
-    const camX = Math.floor(p.x - W / 2 + shakeX);
-    const camY = Math.floor(p.y - H / 2 + shakeY);
+    const camX = Math.floor(p.x - vW / 2 + shakeX);
+    const camY = Math.floor(p.y - vH / 2 + shakeY);
     const sea = getSeaLevel(sec);
     const isAkahoya = sec >= 440 && sec < 520;
     const isLate = sec >= 840;
     const isPostMid = sec >= 680 && sec < 840;
     const isMidAutumn = sec >= 520 && sec < 680;
 
-    World.renderTerrainChunks(ctx, camX, camY, W, H, sea, isAkahoya, isLate, isPostMid, isMidAutumn);
+    // ワールド座標系の描画開始（広視野ズーム適用）
+    ctx.save();
+    ctx.scale(zoom, zoom);
+
+    World.renderTerrainChunks(ctx, camX, camY, vW, vH, sea, isAkahoya, isLate, isPostMid, isMidAutumn);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    World.renderWorldObjects(ctx, state, camX, camY, W, H, sea, isAkahoya, isLate);
+    World.renderWorldObjects(ctx, state, camX, camY, vW, vH, sea, isAkahoya, isLate);
 
     for (const pk of state.pickups) {
       const sx = pk.x - camX, sy = pk.y - camY;
-      if (sx < -30 || sx > W + 30 || sy < -30 || sy > H + 30) continue;
+      if (sx < -30 || sx > vW + 30 || sy < -30 || sy > vH + 30) continue;
       drawEntity(ctx, pk.type === 'shell' ? 'shell' : 'acorn', sx, sy, 17);
     }
 
@@ -196,7 +212,7 @@ window.JomonRender = (() => {
     const visibleEnemies = [];
     for (let i = 0; i < state.enemies.length; i++) {
       const e = state.enemies[i];
-      if (Math.abs(e.x - p.x) < W * 0.65 && Math.abs(e.y - p.y) < H * 0.65) {
+      if (Math.abs(e.x - p.x) < vW * 0.65 && Math.abs(e.y - p.y) < vH * 0.65) {
         visibleEnemies.push(e);
       }
     }
@@ -227,19 +243,19 @@ window.JomonRender = (() => {
           : (e.isWhale ? 'rgba(56, 189, 248, 0.75)'
           : (e.isWhiteOrca ? 'rgba(248, 250, 252, 0.85)'
           : (e.isGoldenSeaLion ? 'rgba(250, 204, 21, 0.85)'
-          : (e.isSuperRedBear ? 'rgba(239, 68, 68, 0.85)' : 'rgba(249, 115, 22, 0.65)'))));
+          : (e.isSuperRedBear ? 'rgba(239, 68, 68, 0.85)' : 'rgba(249, 115, 22, 0.72)'))));
         ctx.strokeStyle = ringColor;
         ctx.lineWidth = e.isBoss || e.isWhale ? 4 : 2.5;
         ctx.beginPath(); ctx.arc(sx, sy, (e.isBoss ? 92 : (e.isWhale ? 108 : (e.isSuperRedBear ? 54 : 36))) + Math.sin(sec * 6) * 4, 0, Math.PI * 2); ctx.stroke();
       }
 
       const bob = Math.sin(sec * 8 + e.x * 0.05) * 2.5;
+      // 通常エリートへの一律紫ティントを廃止（固有色のみ維持）
       let enemyTint = null;
       let enemyTintAlpha = 0.45;
       if (e.isSuperRedBear) { enemyTint = '#dc2626'; enemyTintAlpha = 0.55; }
       else if (e.isWhiteOrca) { enemyTint = '#f8fafc'; enemyTintAlpha = 0.62; }
       else if (e.isGoldenSeaLion) { enemyTint = '#facc15'; enemyTintAlpha = 0.50; }
-      else if (e.isElite && !e.isWhale) { enemyTint = '#a855f7'; enemyTintAlpha = 0.42; }
 
       drawEntity(ctx, e.sprite, sx, sy, e.size, {
         flip: e.facingLeft,
@@ -279,7 +295,7 @@ window.JomonRender = (() => {
 
     for (const pr of state.projectiles) {
       const sx = pr.x - camX, sy = pr.y - camY;
-      if (sx < -90 || sx > W + 90 || sy < -90 || sy > H + 90) continue;
+      if (sx < -90 || sx > vW + 90 || sy < -90 || sy > vH + 90) continue;
 
       if (pr.kind === 'spirit_boar') {
         if (pr.trail && pr.trail.length > 0) {
@@ -382,7 +398,7 @@ window.JomonRender = (() => {
 
     for (const ep of state.enemyProjectiles) {
       const sx = ep.x - camX, sy = ep.y - camY;
-      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+      if (sx < -40 || sx > vW + 40 || sy < -40 || sy > vH + 40) continue;
 
       if (ep.sprite && ASSETS[ep.sprite] && ASSETS[ep.sprite].isExternal) {
         drawEntity(ctx, ep.sprite, sx, sy, 36, {
@@ -409,18 +425,20 @@ window.JomonRender = (() => {
     const elevNow = getElevation(p.x / WORLD_SIZE, p.y / WORLD_SIZE);
     const canoeGearLv = p.weapons.canoe_gear || 0;
     const renderOnCanoe = p.canoeBuff > 0 || (canoeGearLv > 0 && elevNow < sea && !p.portableCanoeDepleted && p.portableCanoeFuel > 0);
+    const pCx = vW / 2;
+    const pCy = vH / 2;
 
     if (elevNow < sea && !renderOnCanoe) {
       ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(W / 2, H / 2 + 20, 18 + (sec * 24) % 14, 7 + (sec * 10) % 6, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(pCx, pCy + 20, 18 + (sec * 24) % 14, 7 + (sec * 10) % 6, 0, 0, Math.PI * 2); ctx.stroke();
     }
     if (p.weapons.armor > 0) {
       ctx.strokeStyle = 'rgba(220, 38, 38, 0.55)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pCx, pCy, 26, 0, Math.PI * 2); ctx.stroke();
     }
     if (p.obsidianBuff > 0) {
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.7)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(W / 2, H / 2, 31 + Math.sin(sec * 10) * 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pCx, pCy, 31 + Math.sin(sec * 10) * 3, 0, Math.PI * 2); ctx.stroke();
     }
 
     const selChar = UI.getSelectedChar();
@@ -436,10 +454,10 @@ window.JomonRender = (() => {
       ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(W / 2, H / 2 + 18, 40 + (sec * 18) % 12, 12 + (sec * 6) % 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(pCx, pCy + 18, 40 + (sec * 18) % 12, 12 + (sec * 6) % 4, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      drawEntity(ctx, canoeSpriteKey, W / 2, H / 2, 82, {
+      drawEntity(ctx, canoeSpriteKey, pCx, pCy, 82, {
         flip: p.facingLeft,
         bob: canoeBob,
         shadow: false,
@@ -450,7 +468,7 @@ window.JomonRender = (() => {
       const canoeBob = renderOnCanoe ? Math.sin(sec * 7) * 2 : 0;
       const walkBob = p.walkTimer > 0 && !renderOnCanoe ? Math.abs(Math.sin(p.walkTimer * 2)) * -4 : canoeBob;
 
-      drawEntity(ctx, selChar, W / 2, H / 2 - (renderOnCanoe ? 6 : 0), pSize, {
+      drawEntity(ctx, selChar, pCx, pCy - (renderOnCanoe ? 6 : 0), pSize, {
         flip: p.facingLeft,
         bob: walkBob,
         shadow: !renderOnCanoe,
@@ -458,14 +476,14 @@ window.JomonRender = (() => {
       });
 
       if (renderOnCanoe) {
-        drawPlayerCanoeFallback(ctx, W / 2, H / 2, p.facingLeft, sec);
+        drawPlayerCanoeFallback(ctx, pCx, pCy, p.facingLeft, sec);
       }
     }
     ctx.restore();
 
-    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(W / 2 - 24, H / 2 + 32, 48, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(pCx - 24, pCy + 32, 48, 6);
     ctx.fillStyle = p.poisonTimer > 0 ? '#a855f7' : '#22c55e';
-    ctx.fillRect(W / 2 - 24, H / 2 + 32, 48 * Math.max(0, p.hp / p.maxHp), 6);
+    ctx.fillRect(pCx - 24, pCy + 32, 48 * Math.max(0, p.hp / p.maxHp), 6);
 
     let dmgRendered = 0;
     for (const ef of state.effects) {
@@ -620,6 +638,9 @@ window.JomonRender = (() => {
       }
     }
 
+    // ワールド座標系のズームを解除し、スクリーン座標系（天候・仮想スティック）を描画
+    ctx.restore();
+
     if (isAkahoya) {
       ctx.fillStyle = 'rgba(180, 83, 9, 0.18)'; ctx.fillRect(0, 0, W, H);
       for (const wp of state.weatherParticles) {
@@ -638,7 +659,6 @@ window.JomonRender = (() => {
       for (const wp of state.weatherParticles) ctx.fillRect(wp.x, wp.y, wp.size + 1, wp.size);
     }
 
-    // 13. スマホ・タッチ操作時のフローティング仮想ジョイスティック
     drawVirtualJoystick(ctx, pointer);
   }
 
