@@ -176,7 +176,7 @@ window.JomonUI = (() => {
       drawEntity(cctx, charKey, 32, 34, 54, { shadow: false });
     } else {
       cctx.fillStyle = charKey === 'boy' ? '#38bdf8' : '#f472b6';
-      cctx.beginPath(); cctx.arc(32, 34, 18, 0, Math.PI * 2); cctx.fill();
+      cctx.beginPath(); c.getContext('2d').arc(32, 34, 18, 0, Math.PI * 2); cctx.fill();
     }
     box.appendChild(c);
   }
@@ -464,7 +464,8 @@ window.JomonUI = (() => {
     const doguBtn = document.getElementById('hudDoguSwitchBtn');
     if (doguBtn) {
       const unlockedCnt = Object.values(saveData.doguLevels || {}).filter(lv => lv > 0).length;
-      doguBtn.classList.toggle('hidden', unlockedCnt < 2);
+      const showDoguBtn = !!(state.doguMenuShownOnce && unlockedCnt >= 2);
+      doguBtn.classList.toggle('hidden', !showDoguBtn);
     }
 
     const buffs = [];
