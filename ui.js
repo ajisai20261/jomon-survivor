@@ -1,0 +1,666 @@
+// =========================================================================
+// ui.js : 画面UI・装備HUDスロット・図鑑・祭壇・ミニマップ・カットイン操作
+// =========================================================================
+window.JomonUI = (() => {
+  const {
+    WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE,
+    getMuraGroupRegion,
+    saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
+  } = window.JomonData;
+  const Audio = window.JomonAudio;
+  const { ASSETS, drawEntity } = window.JomonAssets;
+
+  // 草創期（0秒出現）の旅立ち拠点候補（6ヶ所）
+  const REGIONAL_HUB_IDS = [
+    'odai', 'inokashira', 'hoshigato', 'taishakukyo', 'kamikuroiwa', 'sozudai'
+  ];
+
+  const REGION_ORDER = [
+    '北海道', '東北', '関東', '北陸', '中部', '東海', '近畿', '中国', '四国', '九州', '沖縄'
+  ];
+
+  // 装備スロットカテゴリ定義（上段5枠：武器・相棒 / 下段5枠：補助・防具・どんぐり）
+  const WEAPON_SLOT_IDS = ['spear', 'sword', 'axe', 'sling', 'doki', 'bow', 'dog'];
+  const GEAR_SLOT_IDS = ['canoe_gear', 'boots', 'mask', 'armor', 'acorn'];
+  const MAX_EQUIP_SLOTS = 5;
+
+  const EQUIP_ICON_MAP = {
+    spear: 'icon_spear',
+    sword: 'icon_sword',
+    axe: 'proj_stone_axe',
+    sling: 'icon_sling',
+    doki: 'doki',
+    evo_doki: 'dogu_flame',
+    bow: 'icon_bow',
+    dog: 'jomon_dog',
+    canoe_gear: 'icon_canoe_gear',
+    boots: 'icon_boots',
+    mask: 'icon_mask',
+    armor: 'icon_armor',
+    acorn: 'icon_acorn_dango'
+  };
+
+  let selectedChar = 'boy';
+  let gameSpeed = 1;
+  let bannerTimer = null;
+  let eraToastTimer = null;
+  let majorCutinTimer = null;
+  let lastEquipSig = '';
+
+  const keys = {};
+  let kbChoiceEls = [];
+  let kbChoiceIndex = 0;
+
+  function getSelectedChar() { return selectedChar; }
+  function getGameSpeed() { return gameSpeed; }
+  function clearMoveKeys() { Object.keys(keys).forEach(k => { keys[k] = false; }); }
+
+  function syncSpeedButtons() {
+    const b1 = document.getElementById('speed1Btn');
+    const b2 = document.getElementById('speed2Btn');
+    if (!b1 || !b2) return;
+    b1.classList.toggle('active', gameSpeed === 1);
+    b2.classList.toggle('active', gameSpeed === 2);
+  }
+
+  function setGameSpeed(spd) {
+    gameSpeed = spd === 2 ? 2 : 1;
+    syncSpeedButtons();
+    showBanner(gameSpeed === 2 ? 'ゲーム速度：2倍速モード' : 'ゲーム速度：1倍速モード', 1600);
+  }
+
+  function clearKbChoices() {
+    kbChoiceEls.forEach(el => el.classList.remove('kb-selected'));
+    kbChoiceEls = [];
+    kbChoiceIndex = 0;
+  }
+
+  function updateKbHighlight() {
+    kbChoiceEls.forEach((el, i) => {
+      const active = i === kbChoiceIndex;
+      el.classList.toggle('kb-selected', active);
+      if (active) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
+
+  function registerKbChoices(els) {
+    clearKbChoices();
+    kbChoiceEls = Array.from(els || []).filter(Boolean);
+    kbChoiceIndex = 0;
+    if (kbChoiceEls.length > 0) updateKbHighlight();
+  }
+
+  function showBanner(msg, ms = 3200) {
+    const el = document.getElementById('eventBanner');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => el.classList.add('hidden'), ms);
+  }
+
+  function showEraToast(msg, ms = 4200) {
+    const el = document.getElementById('eraToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(eraToastTimer);
+    eraToastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+  }
+
+  function showMajorCutin(kicker, title, sub = '', isBoss = false, ms = 3200) {
+    const el = document.getElementById('majorCutin');
+    if (!el) return;
+    document.getElementById('cutinKicker').textContent = kicker;
+    document.getElementById('cutinTitle').textContent = title;
+    const subEl = document.getElementById('cutinSub');
+    subEl.textContent = sub;
+    subEl.style.display = sub ? 'block' : 'none';
+    el.classList.toggle('boss-cutin', !!isBoss);
+    el.classList.remove('hidden');
+    clearTimeout(majorCutinTimer);
+    majorCutinTimer = setTimeout(() => el.classList.add('hidden'), ms);
+  }
+
+  function openRegionConquestModal(regionName, onClosed) {
+    const lore = REGION_LORE[regionName] || {
+      title: `${regionName}の縄文文化`,
+      desc: `${regionName}地方の全ムラを制覇しました。`
+    };
+    clearMoveKeys();
+    Audio.seMuraFound();
+    showMajorCutin('REGION CONQUERED', `【${regionName}地方】全ムラ制覇！`, lore.title, false, 3400);
+
+    document.getElementById('regConqName').textContent = `${regionName}地方 全ムラ制覇！`;
+    document.getElementById('regConqSubtitle').textContent = lore.title;
+    document.getElementById('regConqDesc').textContent = lore.desc;
+
+    const modal = document.getElementById('regionConquestScreen');
+    const closeBtn = document.getElementById('closeRegionConquestBtn');
+    closeBtn.onclick = () => {
+      modal.classList.add('hidden');
+      clearKbChoices();
+      if (typeof onClosed === 'function') onClosed();
+    };
+    modal.classList.remove('hidden');
+    registerKbChoices([closeBtn]);
+  }
+
+  function getEraInfo(sec) {
+    if (sec < 100) return { name: '縄文草創期', bc: Math.round(11000 - sec * 10) };
+    if (sec < 200) return { name: '縄文早期', bc: Math.round(11000 - sec * 10) };
+    if (sec < 440) return { name: '縄文前期（縄文海進）', bc: Math.round(11000 - sec * 10) };
+    if (sec < 520) return { name: '鬼界アカホヤ大噴火', bc: Math.round(11000 - sec * 10) };
+    if (sec < 680) return { name: '縄文中期', bc: Math.round(11000 - sec * 10) };
+    if (sec < 840) return { name: '縄文後期', bc: Math.round(11000 - sec * 10) };
+    return { name: '縄文晩期', bc: Math.round(11000 - sec * 10) };
+  }
+
+  function selectChar(charKey) {
+    selectedChar = charKey;
+    document.getElementById('charBoyCard').classList.toggle('selected', charKey === 'boy');
+    document.getElementById('charGirlCard').classList.toggle('selected', charKey === 'girl');
+  }
+
+  function renderCharPreviewInto(containerId, charKey) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    box.innerHTML = '';
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const cctx = c.getContext('2d');
+    if (ASSETS[charKey] && ASSETS[charKey].isExternal) {
+      drawEntity(cctx, charKey, 32, 34, 54, { shadow: false });
+    } else {
+      cctx.fillStyle = charKey === 'boy' ? '#38bdf8' : '#f472b6';
+      cctx.beginPath(); cctx.arc(32, 34, 18, 0, Math.PI * 2); cctx.fill();
+    }
+    box.appendChild(c);
+  }
+
+  function refreshPreviewIcons() {
+    renderCharPreviewInto('charBoyPreview', 'boy');
+    renderCharPreviewInto('charGirlPreview', 'girl');
+  }
+
+  function refreshSpawnMuraSelect() {
+    const sel = document.getElementById('spawnMuraSelect');
+    if (!sel) return;
+    const prevVal = sel.value;
+    sel.innerHTML = '';
+
+    const unlockedHubs = MURAS.filter(
+      m => REGIONAL_HUB_IDS.includes(m.id) && (m.id === 'odai' || saveData.discoveredMuras.includes(m.id))
+    );
+
+    unlockedHubs.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = `${m.name} — ${m.region}`;
+      sel.appendChild(opt);
+    });
+
+    if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+      sel.value = prevVal;
+    } else {
+      sel.value = 'odai';
+    }
+  }
+
+  function refreshTitleDoguSelect() {
+    const box = document.getElementById('titleDoguSelectBox');
+    const sel = document.getElementById('titleDoguSelect');
+    if (!box || !sel) return;
+
+    const unlockedDogus = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
+    if (unlockedDogus.length === 0) {
+      box.classList.add('hidden');
+      sel.innerHTML = '';
+      return;
+    }
+
+    box.classList.remove('hidden');
+    sel.innerHTML = '';
+    unlockedDogus.forEach(d => {
+      const lv = saveData.doguLevels[d.id] || 1;
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = `${d.name} (Lv.${lv}) — ${d.desc}`;
+      sel.appendChild(opt);
+    });
+
+    const cur = saveData.equippedDogu && unlockedDogus.some(d => d.id === saveData.equippedDogu)
+      ? saveData.equippedDogu
+      : unlockedDogus[0].id;
+    sel.value = cur;
+    if (saveData.equippedDogu !== cur) {
+      saveData.equippedDogu = cur;
+      save();
+    }
+
+    sel.onchange = () => {
+      saveData.equippedDogu = sel.value;
+      save();
+      Audio.seDoguMagic(sel.value);
+    };
+  }
+
+  function renderTitle() {
+    document.getElementById('titleMuraCnt').textContent = saveData.discoveredMuras.length;
+    document.getElementById('titleTotalMura').textContent = MURAS.length;
+    refreshSpawnMuraSelect();
+    refreshTitleDoguSelect();
+    refreshPreviewIcons();
+  }
+
+  function renderShop() {
+    document.getElementById('shopShells').textContent = saveData.shells;
+    const list = document.getElementById('shopList');
+    list.innerHTML = '';
+
+    const items = [
+      { key: 'atk', name: '黒曜石の加工技術（攻撃力）', lv: saveData.upgrades.atk || 0, max: 10, cost: (lv) => 15 + lv * 12, desc: '全攻撃力 +15% / Lv' },
+      { key: 'hp', name: '堅牢な竪穴と体力鍛錬（最大HP）', lv: saveData.upgrades.hp || 0, max: 10, cost: (lv) => 15 + lv * 10, desc: '最大HP +20 / Lv' },
+      { key: 'spd', name: '健脚のワラジ（移動速度）', lv: saveData.upgrades.spd || 0, max: 8, cost: (lv) => 15 + lv * 12, desc: '移動速度 +2.5% / Lv' },
+      { key: 'mag', name: '集落の呼び声（回収範囲）', lv: saveData.upgrades.mag || 0, max: 8, cost: (lv) => 12 + lv * 10, desc: 'ドングリ・貝殻の吸引範囲 +12% / Lv' },
+      { key: 'rerollLv', name: '長老の占い（レベルアップ引き直し）', lv: saveData.rerollLv || 0, max: 5, cost: (lv) => 25 + lv * 20, desc: '1回の旅で知恵の候補を引き直せる回数 +1 / Lv' },
+      { key: 'banishLv', name: '禁足地の封印（不要な知恵を除外）', lv: saveData.banishLv || 0, max: 5, cost: (lv) => 30 + lv * 25, desc: '1回の旅で不要な知恵を封印できる回数 +1 / Lv' },
+      { key: 'reviveLv', name: '祖霊の火種（旅の途中での復活）', lv: saveData.reviveLv || 0, max: 3, cost: (lv) => 50 + lv * 45, desc: '倒れた際にHP60%で復活できる回数 +1 / Lv' }
+    ];
+
+    items.forEach(it => {
+      const isMax = it.lv >= it.max;
+      const cost = isMax ? 0 : it.cost(it.lv);
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      row.innerHTML = `<div><div style="font-size:14px;font-weight:bold;color:#fde68a;">${it.name} (Lv.${it.lv}/${it.max})</div><div style="font-size:11.5px;color:#d6d3d1;">${it.desc}</div></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shop-btn';
+      btn.textContent = isMax ? 'MAX' : `${cost}貝殻`;
+      btn.disabled = isMax || saveData.shells < cost;
+      btn.onclick = () => {
+        saveData.shells -= cost;
+        if (it.key === 'rerollLv') saveData.rerollLv = it.lv + 1;
+        else if (it.key === 'banishLv') saveData.banishLv = it.lv + 1;
+        else if (it.key === 'reviveLv') saveData.reviveLv = it.lv + 1;
+        else saveData.upgrades[it.key] = it.lv + 1;
+        save(); Audio.sePickup(true); renderShop();
+      };
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
+  function renderMuraBook() {
+    document.getElementById('muraBookCnt').textContent = saveData.discoveredMuras.length;
+    document.getElementById('muraBookTotal').textContent = MURAS.length;
+
+    const regBox = document.getElementById('regionConquestBox');
+    regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fbbf24;margin-bottom:8px;">🏆 地方制覇コレクション（${saveData.conqueredRegions.length} / ${REGION_ORDER.length} 地方）</div>`;
+
+    REGION_ORDER.forEach(regName => {
+      const regMuras = MURAS.filter(m => getMuraGroupRegion(m) === regName);
+      const foundCnt = regMuras.filter(m => saveData.discoveredMuras.includes(m.id)).length;
+      const isConquered = saveData.conqueredRegions.includes(regName) || (regMuras.length > 0 && foundCnt >= regMuras.length);
+      const lore = REGION_LORE[regName] || { title: `${regName}の縄文文化`, desc: '' };
+
+      const card = document.createElement('div');
+      card.className = 'region-card' + (isConquered ? ' conquered' : '');
+      card.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
+          `<span style="font-size:13px;font-weight:bold;color:${isConquered ? '#fde68a' : '#e7e5e4'};">${regName}地方</span>` +
+          `<span class="region-badge ${isConquered ? 'done' : 'todo'}">${isConquered ? '制覇済' : `${foundCnt}/${regMuras.length}`}</span>` +
+        `</div>` +
+        (isConquered
+          ? `<div style="font-size:12px;font-weight:bold;color:#7dd3fc;margin-top:4px;">${lore.title}</div>` +
+            `<div style="font-size:11.5px;color:#e7e5e4;line-height:1.5;margin-top:2px;">${lore.desc}</div>`
+          : `<div style="font-size:11px;color:#a8a29e;margin-top:3px;">未制覇（残り ${Math.max(0, regMuras.length - foundCnt)} 遺跡で地域解説が解放）</div>`);
+      regBox.appendChild(card);
+    });
+
+    const list = document.getElementById('muraList');
+    list.innerHTML = '';
+    MURAS.forEach(m => {
+      const found = saveData.discoveredMuras.includes(m.id);
+      const isHub = REGIONAL_HUB_IDS.includes(m.id);
+      const card = document.createElement('div');
+      card.className = 'mura-card' + (found ? '' : ' locked') + (isHub ? ' hub-mura' : '');
+      card.innerHTML = found
+        ? `<div style="font-size:14px;font-weight:bold;color:#fde68a;">${m.name} <span style="font-size:11px;color:#a8a29e;">(${m.region})</span>${isHub ? ' <span style="font-size:10px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;line-height:1.5;">${m.desc}</div>`
+        : `<div style="font-size:13px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(${m.region})</span>${isHub ? ' <span style="font-size:10px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:11.5px;color:#78716c;margin-top:2px;">未発見のムラ（出現目安: ${m.appearSec}秒〜）</div>`;
+      list.appendChild(card);
+    });
+  }
+
+  function renderEquipSlotRow(rowEl, ownedList, state, isGear) {
+    if (!rowEl) return;
+    rowEl.innerHTML = '';
+
+    for (let i = 0; i < MAX_EQUIP_SLOTS; i++) {
+      const slot = document.createElement('div');
+      const item = ownedList[i];
+
+      if (!item) {
+        slot.className = 'equip-slot' + (isGear ? ' gear' : '');
+        slot.title = isGear ? '補助・防具空き枠' : '武器・相棒空き枠';
+        rowEl.appendChild(slot);
+        continue;
+      }
+
+      const { id, lv } = item;
+      const wDef = UPGRADE_POOL.find(u => u.id === id);
+      const evoDef = !isGear ? EVOLUTIONS.find(ev => ev.weapon === id) : null;
+      const charmDef = evoDef ? CHARMS.find(c => c.id === evoDef.charm) : null;
+
+      const hasCatalyst = !!(evoDef && state.runCharms && state.runCharms.has(evoDef.charm));
+      const isEvoDone = !!(evoDef && state.evolutions && state.evolutions.has(evoDef.id));
+      const maxLv = wDef ? wDef.max : 5;
+      const isEvoReady = !isEvoDone && hasCatalyst && lv >= maxLv;
+
+      let cls = 'equip-slot filled' + (isGear ? ' gear' : '');
+      if (isEvoDone) cls += ' evo-done';
+      else if (isEvoReady) cls += ' evo-ready';
+      slot.className = cls;
+
+      const iconKey = (isEvoDone && EQUIP_ICON_MAP[evoDef.id]) ? EQUIP_ICON_MAP[evoDef.id] : EQUIP_ICON_MAP[id];
+      const assetObj = iconKey ? ASSETS[iconKey] : null;
+      if (assetObj && assetObj.url) {
+        const img = document.createElement('img');
+        img.src = assetObj.url;
+        img.alt = wDef ? wDef.name : id;
+        slot.appendChild(img);
+      } else {
+        const span = document.createElement('span');
+        span.className = 'equip-fallback-txt';
+        span.textContent = (wDef ? wDef.name : id).slice(0, 1);
+        slot.appendChild(span);
+      }
+
+      if (hasCatalyst && !isEvoDone) {
+        const cat = document.createElement('span');
+        cat.className = 'equip-catalyst';
+        cat.textContent = '✦';
+        slot.appendChild(cat);
+      }
+
+      const lvBadge = document.createElement('span');
+      lvBadge.className = 'equip-lv';
+      lvBadge.textContent = isEvoDone ? '★MAX' : (lv >= maxLv ? 'MAX' : `Lv${lv}`);
+      slot.appendChild(lvBadge);
+
+      const baseName = isEvoDone ? evoDef.name : (wDef ? wDef.name : id);
+      let tip = `${baseName}（Lv.${lv}/${maxLv}）`;
+      if (isEvoReady) tip += `\n★超進化可能！レベルアップで覚醒（触媒：${charmDef ? charmDef.name : '所持済'}）`;
+      else if (hasCatalyst && !isEvoDone) tip += `\n✦進化触媒【${charmDef ? charmDef.name : 'お守り'}】所持済（Lv.${maxLv}で超進化解放）`;
+      else if (evoDef && !isEvoDone && charmDef) tip += `\n※超進化条件：交易お守り「${charmDef.name}」＋Lv.${maxLv}`;
+      slot.title = tip;
+
+      rowEl.appendChild(slot);
+    }
+  }
+
+  function updateEquipSlots(state) {
+    const w = state.player.weapons || {};
+    const evos = state.evolutions ? Array.from(state.evolutions).sort().join(',') : '';
+    const charms = state.runCharms ? Array.from(state.runCharms).sort().join(',') : '';
+    const sig = WEAPON_SLOT_IDS.map(k => `${k}:${w[k] || 0}`).join('|') + '#' +
+                GEAR_SLOT_IDS.map(k => `${k}:${w[k] || 0}`).join('|') + '#' +
+                evos + '#' + charms;
+    if (sig === lastEquipSig) return;
+    lastEquipSig = sig;
+
+    const ownedWeapons = WEAPON_SLOT_IDS
+      .filter(id => (w[id] || 0) > 0)
+      .map(id => ({ id, lv: w[id] }));
+    const ownedGears = GEAR_SLOT_IDS
+      .filter(id => (w[id] || 0) > 0)
+      .map(id => ({ id, lv: w[id] }));
+
+    renderEquipSlotRow(document.getElementById('equipWeaponRow'), ownedWeapons, state, false);
+    renderEquipSlotRow(document.getElementById('equipGearRow'), ownedGears, state, true);
+  }
+
+  function updateHud(state, inCoast, inDeepSea, isOnCanoe = false) {
+    const p = state.player, sec = state.elapsed;
+    const era = getEraInfo(sec);
+    document.getElementById('eraLabel').textContent = era.name;
+    document.getElementById('timeLabel').textContent = `BC ${era.bc.toLocaleString()}年（${Math.floor(sec)} / 1000秒）`;
+    document.getElementById('hpBar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+    document.getElementById('xpBar').style.width = `${Math.min(100, (p.xp / p.nextXp) * 100)}%`;
+    document.getElementById('lvVal').textContent = p.lv;
+    document.getElementById('shellVal').textContent = p.shells;
+    document.getElementById('muraVal').textContent = saveData.discoveredMuras.length;
+    const regValEl = document.getElementById('regionVal');
+    if (regValEl) regValEl.textContent = saveData.conqueredRegions.length;
+
+    updateEquipSlots(state);
+
+    const doguBtn = document.getElementById('hudDoguSwitchBtn');
+    if (doguBtn) {
+      const unlockedCnt = Object.values(saveData.doguLevels || {}).filter(lv => lv > 0).length;
+      doguBtn.classList.toggle('hidden', unlockedCnt < 2);
+    }
+
+    const buffs = [];
+    if (p.canoeBuff > 0) {
+      buffs.push(`丸木舟 ${p.canoeBuff.toFixed(0)}s`);
+    } else if ((p.weapons.canoe_gear || 0) > 0) {
+      if (p.portableCanoeDepleted) buffs.push('携帯舟:要上陸');
+      else if (isOnCanoe) buffs.push(`携帯舟航行 ${p.portableCanoeFuel.toFixed(1)}s`);
+      else buffs.push(`携帯舟 ${Math.ceil(p.portableCanoeFuel)}s`);
+    }
+    if (p.obsidianBuff > 0) buffs.push(`黒曜石 ${p.obsidianBuff.toFixed(0)}s`);
+    if (p.poisonTimer > 0) buffs.push(`毒 ${p.poisonTimer.toFixed(1)}s`);
+    if (inDeepSea && !isOnCanoe) buffs.push('深海減速');
+    else if (inCoast && !isOnCanoe) buffs.push('浅瀬減速');
+    document.getElementById('buffVal').textContent = buffs.join(' / ');
+
+    const bossHud = document.getElementById('bossHud');
+    if (state.activeBoss) {
+      bossHud.classList.remove('hidden');
+      document.getElementById('bossName').textContent = `${state.activeBoss.name}（${p.dogu ? p.dogu.name + ' Lv.' + p.dogu.lv : '土偶未装備'}）`;
+      document.getElementById('bossHpBar').style.width = `${Math.max(0, (state.activeBoss.hp / state.activeBoss.maxHp) * 100)}%`;
+    } else {
+      bossHud.classList.add('hidden');
+    }
+
+    renderMinimap(state);
+  }
+
+  function renderMinimap(state) {
+    const mm = document.getElementById('minimap');
+    const mctx = mm.getContext('2d');
+    const mw = mm.width, mh = mm.height;
+    const p = state.player, sec = state.elapsed;
+    const sea = getSeaLevel(sec);
+    const isLate = sec >= 840;
+
+    mctx.fillStyle = '#0a2239';
+    mctx.fillRect(0, 0, mw, mh);
+
+    const step = 3;
+    for (let py = 0; py < mh; py += step) {
+      for (let px = 0; px < mw; px += step) {
+        const nx = px / mw;
+        const ny = py / mh;
+        const el = getElevation(nx, ny);
+        if (el < sea) continue;
+        if (isLate) {
+          mctx.fillStyle = el >= 0.45 ? '#f8fafc' : '#cbd5e1';
+        } else if (el >= 0.54) {
+          mctx.fillStyle = '#e2e8f0';
+        } else if (el >= 0.42) {
+          mctx.fillStyle = '#78716c';
+        } else if (el >= 0.34) {
+          mctx.fillStyle = '#15803d';
+        } else if (el >= sea + 0.014) {
+          mctx.fillStyle = '#3f6212';
+        } else {
+          mctx.fillStyle = '#eab308';
+        }
+        mctx.fillRect(px, py, step, step);
+      }
+    }
+
+    for (const m of MURAS) {
+      const mState = getMuraState(m, sec);
+      if (mState === 'hidden') continue;
+      const mx = m.nx * mw, my = m.ny * mh;
+      const found = saveData.discoveredMuras.includes(m.id);
+      if (mState === 'ruin' && !found) continue;
+      if (mState === 'omen') {
+        if (Math.floor(sec * 3) % 2 === 0) {
+          mctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+          mctx.beginPath(); mctx.arc(mx, my, 2.0, 0, Math.PI * 2); mctx.fill();
+        }
+        continue;
+      }
+      mctx.fillStyle = found ? '#38bdf8' : (mState === 'ruin' ? '#78716c' : '#fbbf24');
+      mctx.beginPath(); mctx.arc(mx, my, found ? 2.6 : 2.2, 0, Math.PI * 2); mctx.fill();
+    }
+
+    if (state.activeBoss) {
+      mctx.fillStyle = '#ef4444';
+      mctx.beginPath(); mctx.arc((state.activeBoss.x / WORLD_SIZE) * mw, (state.activeBoss.y / WORLD_SIZE) * mh, 4, 0, Math.PI * 2); mctx.fill();
+    }
+
+    const px = (p.x / WORLD_SIZE) * mw, py = (p.y / WORLD_SIZE) * mh;
+    mctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    mctx.lineWidth = 1;
+    mctx.strokeRect(px - 10, py - 10, 20, 20);
+    mctx.fillStyle = '#ffffff';
+    mctx.beginPath(); mctx.arc(px, py, 3.2, 0, Math.PI * 2); mctx.fill();
+  }
+
+  function closeModalSafe(modalId) {
+    const el = document.getElementById(modalId);
+    if (el) el.classList.add('hidden');
+    clearKbChoices();
+  }
+
+  function initUI(onStartGame, onTogglePause) {
+    document.getElementById('charBoyCard').onclick = () => { Audio.init(); selectChar('boy'); };
+    document.getElementById('charGirlCard').onclick = () => { Audio.init(); selectChar('girl'); };
+    document.getElementById('startBtn').onclick = () => { Audio.init(); lastEquipSig = ''; onStartGame(); };
+
+    const s1 = document.getElementById('speed1Btn');
+    const s2 = document.getElementById('speed2Btn');
+    if (s1) s1.onclick = () => setGameSpeed(1);
+    if (s2) s2.onclick = () => setGameSpeed(2);
+    syncSpeedButtons();
+
+    const pauseBtn = document.getElementById('hudPauseBtn');
+    if (pauseBtn) {
+      pauseBtn.onclick = () => {
+        if (typeof onTogglePause === 'function') onTogglePause();
+      };
+    }
+
+    // 祭壇モーダル
+    const shopScreen = document.getElementById('shopScreen');
+    document.getElementById('openShopBtn').onclick = () => {
+      Audio.init(); clearKbChoices(); renderShop(); shopScreen.classList.remove('hidden');
+    };
+    document.getElementById('closeShopBtn').onclick = () => closeModalSafe('shopScreen');
+    shopScreen.addEventListener('click', (e) => { if (e.target === shopScreen) closeModalSafe('shopScreen'); });
+
+    // 図鑑モーダル
+    const muraScreen = document.getElementById('muraScreen');
+    document.getElementById('openMuraBtn').onclick = () => {
+      Audio.init(); clearKbChoices(); renderMuraBook(); muraScreen.classList.remove('hidden');
+    };
+    const closeMuraTopBtn = document.getElementById('closeMuraTopBtn');
+    if (closeMuraTopBtn) closeMuraTopBtn.onclick = () => closeModalSafe('muraScreen');
+    document.getElementById('closeMuraBtn').onclick = () => closeModalSafe('muraScreen');
+    muraScreen.addEventListener('click', (e) => { if (e.target === muraScreen) closeModalSafe('muraScreen'); });
+
+    // 遊び方モーダル
+    const howToScreen = document.getElementById('howToScreen');
+    document.getElementById('openHowToBtn').onclick = () => {
+      Audio.init(); clearKbChoices(); howToScreen.classList.remove('hidden');
+    };
+    document.getElementById('closeHowToBtn').onclick = () => closeModalSafe('howToScreen');
+    howToScreen.addEventListener('click', (e) => { if (e.target === howToScreen) closeModalSafe('howToScreen'); });
+
+    document.getElementById('resetSaveBtn').onclick = () => {
+      Audio.init();
+      if (confirm('貝殻・発見ムラ・地方制覇・守護土偶・永続強化をすべて初期化しますか？')) {
+        resetAllSaveData();
+        renderTitle();
+        showBanner('進行データを初期化しました。', 2600);
+      }
+    };
+
+    document.getElementById('backTitleBtn').onclick = () => {
+      document.getElementById('resultScreen').classList.add('hidden');
+      document.getElementById('titleScreen').classList.remove('hidden');
+      Audio.setMode('title');
+      Audio.startBgm();
+      renderTitle();
+    };
+
+    const hudEl = document.getElementById('hud');
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+
+      if (k === 'escape') {
+        if (!muraScreen.classList.contains('hidden')) { closeModalSafe('muraScreen'); return; }
+        if (!shopScreen.classList.contains('hidden')) { closeModalSafe('shopScreen'); return; }
+        if (!howToScreen.classList.contains('hidden')) { closeModalSafe('howToScreen'); return; }
+        if (hudEl && !hudEl.classList.contains('hidden') && typeof onTogglePause === 'function') {
+          onTogglePause();
+          return;
+        }
+      }
+
+      if (kbChoiceEls.length > 0) {
+        if (k === 'arrowdown' || k === 's') {
+          e.preventDefault();
+          kbChoiceIndex = (kbChoiceIndex + 1) % kbChoiceEls.length;
+          updateKbHighlight();
+          return;
+        }
+        if (k === 'arrowup' || k === 'w') {
+          e.preventDefault();
+          kbChoiceIndex = (kbChoiceIndex - 1 + kbChoiceEls.length) % kbChoiceEls.length;
+          updateKbHighlight();
+          return;
+        }
+        if (k === 'enter' || k === ' ') {
+          e.preventDefault();
+          const target = kbChoiceEls[kbChoiceIndex];
+          if (target) target.click();
+          return;
+        }
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    Audio.setMode('title');
+    renderTitle();
+  }
+
+  return {
+    keys,
+    REGIONAL_HUB_IDS,
+    getSelectedChar,
+    getGameSpeed,
+    clearMoveKeys,
+    syncSpeedButtons,
+    setGameSpeed,
+    clearKbChoices,
+    registerKbChoices,
+    showBanner,
+    showEraToast,
+    showMajorCutin,
+    openRegionConquestModal,
+    refreshPreviewIcons,
+    renderTitle,
+    renderMuraBook,
+    updateHud,
+    initUI
+  };
+})();

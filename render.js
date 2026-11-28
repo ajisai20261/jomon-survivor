@@ -1,0 +1,646 @@
+// =========================================================================
+// render.js : メイン画面描画・縄文祭祀陣・武器エフェクト・仮想スティック描画
+// =========================================================================
+window.JomonRender = (() => {
+  const { WORLD_SIZE, getElevation, getSeaLevel } = window.JomonData;
+  const { ASSETS, getTintedSource, drawEntity } = window.JomonAssets;
+  const UI = window.JomonUI;
+  const World = window.JomonWorld;
+
+  function drawPlayerCanoeFallback(ctx, cx, cy, facingLeft, sec) {
+    const bob = Math.sin(sec * 7) * 2;
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 16, 36 + (sec * 18) % 12, 11 + (sec * 6) % 4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const dockAsset = ASSETS.canoe_dock;
+    if (dockAsset && dockAsset.isExternal) {
+      const dw = 78, dh = 78;
+      ctx.save();
+      ctx.translate(Math.round(cx), Math.round(cy + 4 + bob));
+      if (facingLeft) ctx.scale(-1, 1);
+      ctx.beginPath();
+      ctx.rect(-dw / 2, -dh * 0.14, dw, dh * 0.64);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(dockAsset.source, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+    } else {
+      drawEntity(ctx, 'canoe_hull', cx, cy + 6 + bob, 54, { flip: facingLeft, shadow: false });
+    }
+  }
+
+  function drawJomonSigil(ctx, sx, sy, radNow, rot, color, theme, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(sx, sy);
+
+    ctx.fillStyle = 'rgba(255, 251, 235, 0.10)';
+    ctx.beginPath(); ctx.arc(0, 0, radNow * 0.96, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.rotate(rot * 0.45);
+    const stoneCount = 12;
+    ctx.fillStyle = '#44403c';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < stoneCount; i++) {
+      const a = (Math.PI * 2 / stoneCount) * i;
+      const dist = radNow * 0.94;
+      ctx.save();
+      ctx.translate(Math.cos(a) * dist, Math.sin(a) * dist);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.beginPath();
+      ctx.roundRect(-4.5, -8, 9, 16, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(-rot * 0.7);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath(); ctx.arc(0, 0, radNow * 0.80, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath(); ctx.arc(0, 0, radNow * 0.73, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(rot);
+    const spiralCount = (theme === 'flame' || theme === 'boar') ? 6 : 4;
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = 2.2;
+    for (let s = 0; s < spiralCount; s++) {
+      const baseA = (Math.PI * 2 / spiralCount) * s;
+      const cx = Math.cos(baseA) * (radNow * 0.48);
+      const cy = Math.sin(baseA) * (radNow * 0.48);
+      ctx.beginPath();
+      for (let t = 0; t <= 12; t++) {
+        const ratio = t / 12;
+        const rSp = ratio * (radNow * 0.22);
+        const aSp = baseA + ratio * Math.PI * 3.2;
+        const px = cx + Math.cos(aSp) * rSp;
+        const py = cy + Math.sin(aSp) * rSp;
+        if (t === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, radNow * 0.22, 0, Math.PI * 2); ctx.stroke();
+    for (let r = 0; r < 8; r++) {
+      const ra = (Math.PI * 2 / 8) * r;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ra) * (radNow * 0.12), Math.sin(ra) * (radNow * 0.12));
+      ctx.lineTo(Math.cos(ra) * (radNow * 0.28), Math.sin(ra) * (radNow * 0.28));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawVirtualJoystick(ctx, pointer) {
+    if (!pointer || !pointer.active) return;
+    const maxR = pointer.maxR || 54;
+    const bx = pointer.startX;
+    const by = pointer.startY;
+    const kx = pointer.curX;
+    const ky = pointer.curY;
+
+    ctx.save();
+    // 外周ベースリング（半透明・縄文琥珀色）
+    ctx.fillStyle = 'rgba(28, 25, 23, 0.36)';
+    ctx.beginPath();
+    ctx.arc(bx, by, maxR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.arc(bx, by, maxR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 中心からノブへのガイドライン
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(kx, ky);
+    ctx.stroke();
+
+    // 内側ノブ（親指つまみ）
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(kx, ky, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderFrame(ctx, state, W, H, getPortableCanoeMaxFuel, pointer = null) {
+    const p = state.player, sec = state.elapsed;
+    const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+    const shakeY = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+    const camX = Math.floor(p.x - W / 2 + shakeX);
+    const camY = Math.floor(p.y - H / 2 + shakeY);
+    const sea = getSeaLevel(sec);
+    const isAkahoya = sec >= 440 && sec < 520;
+    const isLate = sec >= 840;
+    const isPostMid = sec >= 680 && sec < 840;
+    const isMidAutumn = sec >= 520 && sec < 680;
+
+    World.renderTerrainChunks(ctx, camX, camY, W, H, sea, isAkahoya, isLate, isPostMid, isMidAutumn);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    World.renderWorldObjects(ctx, state, camX, camY, W, H, sea, isAkahoya, isLate);
+
+    for (const pk of state.pickups) {
+      const sx = pk.x - camX, sy = pk.y - camY;
+      if (sx < -30 || sx > W + 30 || sy < -30 || sy > H + 30) continue;
+      drawEntity(ctx, pk.type === 'shell' ? 'shell' : 'acorn', sx, sy, 17);
+    }
+
+    if (p.weapons.doki > 0) {
+      const isEvo = state.evolutions.has('evo_doki');
+      const cnt = isEvo ? 6 : Math.min(5, p.weapons.doki);
+      const rad = isEvo ? 115 : 76 + p.weapons.doki * 6;
+      for (let i = 0; i < cnt; i++) {
+        const a = p.timers.dokiAngle + (Math.PI * 2 / cnt) * i;
+        drawEntity(ctx, isEvo ? 'dogu_flame' : 'doki', (p.x + Math.cos(a) * rad) - camX, (p.y + Math.sin(a) * rad) - camY, isEvo ? 42 : 34);
+      }
+    }
+
+    for (const de of state.dyingEnemies) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, de.life / 0.26);
+      drawEntity(ctx, de.sprite, de.x - camX, de.y - camY, de.size, { rotation: de.rot, flash: true, shadow: false });
+      ctx.restore();
+    }
+
+    const visibleEnemies = [];
+    for (let i = 0; i < state.enemies.length; i++) {
+      const e = state.enemies[i];
+      if (Math.abs(e.x - p.x) < W * 0.65 && Math.abs(e.y - p.y) < H * 0.65) {
+        visibleEnemies.push(e);
+      }
+    }
+    visibleEnemies.sort((a, b) => a.y - b.y);
+
+    for (let i = 0; i < visibleEnemies.length; i++) {
+      const e = visibleEnemies[i];
+      const sx = e.x - camX, sy = e.y - camY;
+      if (e.isByorei) {
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
+        ctx.beginPath(); ctx.arc(sx, sy, 100, 0, Math.PI * 2); ctx.fill();
+      }
+      if (e.isWhale) {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.ellipse(sx, sy + 28, 115 + Math.sin(sec * 4) * 8, 34, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (e.isBoss && e.bossPhase === 'windup') {
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.65)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(e.chargeAng) * 420, sy + Math.sin(e.chargeAng) * 420);
+        ctx.stroke();
+      }
+      if (e.isBoss || e.isElite) {
+        const ringColor = e.isBoss ? 'rgba(250, 204, 21, 0.70)'
+          : (e.isWhale ? 'rgba(56, 189, 248, 0.75)'
+          : (e.isWhiteOrca ? 'rgba(248, 250, 252, 0.85)'
+          : (e.isGoldenSeaLion ? 'rgba(250, 204, 21, 0.85)'
+          : (e.isSuperRedBear ? 'rgba(239, 68, 68, 0.85)' : 'rgba(249, 115, 22, 0.65)'))));
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = e.isBoss || e.isWhale ? 4 : 2.5;
+        ctx.beginPath(); ctx.arc(sx, sy, (e.isBoss ? 92 : (e.isWhale ? 108 : (e.isSuperRedBear ? 54 : 36))) + Math.sin(sec * 6) * 4, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      const bob = Math.sin(sec * 8 + e.x * 0.05) * 2.5;
+      let enemyTint = null;
+      let enemyTintAlpha = 0.45;
+      if (e.isSuperRedBear) { enemyTint = '#dc2626'; enemyTintAlpha = 0.55; }
+      else if (e.isWhiteOrca) { enemyTint = '#f8fafc'; enemyTintAlpha = 0.62; }
+      else if (e.isGoldenSeaLion) { enemyTint = '#facc15'; enemyTintAlpha = 0.50; }
+      else if (e.isElite && !e.isWhale) { enemyTint = '#a855f7'; enemyTintAlpha = 0.42; }
+
+      drawEntity(ctx, e.sprite, sx, sy, e.size, {
+        flip: e.facingLeft,
+        flash: e.flashTimer > 0,
+        bob,
+        tint: enemyTint,
+        tintAlpha: enemyTintAlpha
+      });
+
+      if (e.isBoss || e.isElite || e.isWhale) {
+        const bw = e.isBoss ? 140 : (e.isWhale ? 150 : (e.isSuperRedBear ? 84 : 56));
+        ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(sx - bw / 2, sy - e.size * 0.56, bw, 7);
+        ctx.fillStyle = e.isWhale ? '#38bdf8' : (e.isBoss || e.isSuperRedBear ? '#ef4444' : '#f97316');
+        ctx.fillRect(sx - bw / 2, sy - e.size * 0.56, bw * Math.max(0, e.hp / e.maxHp), 7);
+      }
+    }
+
+    const hasCustomDog = !!(ASSETS.jomon_dog && ASSETS.jomon_dog.isExternal);
+    const isDogEvo = state.evolutions.has('evo_dog');
+    for (const dog of state.dogs) {
+      const dx = dog.x - camX, dy = dog.y - camY;
+      const bob = Math.abs(Math.sin(dog.bobTimer)) * -3.5;
+
+      ctx.strokeStyle = isDogEvo ? 'rgba(56, 189, 248, 0.85)' : 'rgba(253, 224, 71, 0.65)';
+      ctx.lineWidth = isDogEvo ? 2.5 : 2;
+      ctx.beginPath();
+      ctx.ellipse(dx, dy + 13, isDogEvo ? 19 : 16, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      drawEntity(ctx, hasCustomDog ? 'jomon_dog' : 'wolf', dx, dy, Math.round((isDogEvo ? 62 : 54) * 0.85), {
+        flip: dog.facingLeft,
+        bob,
+        tint: isDogEvo ? '#e0f2fe' : (!hasCustomDog ? '#d97706' : null),
+        tintAlpha: isDogEvo ? 0.52 : 0.42
+      });
+    }
+
+    for (const pr of state.projectiles) {
+      const sx = pr.x - camX, sy = pr.y - camY;
+      if (sx < -90 || sx > W + 90 || sy < -90 || sy > H + 90) continue;
+
+      if (pr.kind === 'spirit_boar') {
+        if (pr.trail && pr.trail.length > 0) {
+          pr.trail.forEach((pt, idx) => {
+            const ratio = (idx + 1) / (pr.trail.length + 1);
+            ctx.save();
+            ctx.globalAlpha = ratio * 0.42;
+            drawEntity(ctx, 'boss_boar', pt.x - camX, pt.y - camY, 54 + ratio * 16, { flip: pr.vx < 0, shadow: false });
+            ctx.restore();
+          });
+        }
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.25)';
+        ctx.beginPath(); ctx.arc(sx, sy, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(sx, sy, 36, 0, Math.PI * 2); ctx.stroke();
+        drawEntity(ctx, 'boss_boar', sx, sy, 74, { flip: pr.vx < 0 });
+        continue;
+      }
+
+      if (pr.kind === 'stone_axe') {
+        const axeSize = pr.isSpiritMagic ? 56 : 40;
+        if (ASSETS.proj_stone_axe && ASSETS.proj_stone_axe.isExternal) {
+          if (pr.isSpiritMagic) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+            ctx.beginPath(); ctx.arc(sx, sy, axeSize * 0.48, 0, Math.PI * 2); ctx.fill();
+          }
+          drawEntity(ctx, 'proj_stone_axe', sx, sy, axeSize, {
+            rotation: pr.angle || 0,
+            shadow: false,
+            tint: pr.isSpiritMagic ? '#38bdf8' : null,
+            tintAlpha: 0.42
+          });
+        } else {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(pr.angle || 0);
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(-16, -2.5, 32, 5);
+          ctx.fillStyle = pr.isSpiritMagic ? '#38bdf8' : '#cbd5e1';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(4, -12); ctx.lineTo(15, -8); ctx.lineTo(15, 8); ctx.lineTo(4, 12);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        continue;
+      }
+
+      const projSpriteMap = {
+        spear: 'proj_spear',
+        evo_spear: 'proj_evo_spear',
+        stone: 'proj_stone',
+        arrow: 'proj_arrow',
+        evo_bow: 'proj_evo_bow'
+      };
+      const projSizeMap = {
+        spear: 42,
+        evo_spear: 58,
+        stone: pr.isSpiritMagic ? 30 : 22,
+        arrow: 38,
+        evo_bow: 48
+      };
+      const pKey = projSpriteMap[pr.kind];
+      if (pKey && ASSETS[pKey] && ASSETS[pKey].isExternal) {
+        const rot = pr.kind === 'stone' ? (sec * 16 + pr.x * 0.05) : (pr.angle || 0);
+        const isJadeStone = pr.kind === 'stone' && pr.isSpiritMagic;
+        if (isJadeStone) {
+          ctx.fillStyle = 'rgba(74, 222, 128, 0.30)';
+          ctx.beginPath(); ctx.arc(sx, sy, 16, 0, Math.PI * 2); ctx.fill();
+        }
+        drawEntity(ctx, pKey, sx, sy, projSizeMap[pr.kind] || 36, {
+          rotation: rot,
+          shadow: false,
+          tint: isJadeStone ? '#4ade80' : null,
+          tintAlpha: 0.58
+        });
+      } else {
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(pr.angle || 0);
+        if (pr.kind === 'evo_spear') {
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(-20, -3, 32, 6);
+          ctx.fillStyle = '#fde047'; ctx.fillRect(10, -5, 14, 10);
+        } else if (pr.kind === 'spear') {
+          ctx.fillStyle = '#78350f'; ctx.fillRect(-12, -2, 18, 4);
+          ctx.fillStyle = p.obsidianBuff > 0 ? '#38bdf8' : '#cbd5e1'; ctx.fillRect(6, -3, 8, 6);
+        } else if (pr.kind === 'evo_bow') {
+          ctx.fillStyle = '#e879f9'; ctx.fillRect(-16, -3, 26, 5);
+          ctx.fillStyle = '#fde047'; ctx.fillRect(8, -4, 8, 8);
+        } else if (pr.kind === 'arrow') {
+          ctx.fillStyle = '#a855f7'; ctx.fillRect(-12, -2, 20, 3);
+          ctx.fillStyle = '#4ade80'; ctx.fillRect(6, -3, 6, 5);
+        } else {
+          ctx.fillStyle = pr.isSpiritMagic ? '#34d399' : '#cbd5e1';
+          ctx.beginPath(); ctx.arc(0, 0, pr.isSpiritMagic ? 7 : 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    for (const ep of state.enemyProjectiles) {
+      const sx = ep.x - camX, sy = ep.y - camY;
+      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+
+      if (ep.sprite && ASSETS[ep.sprite] && ASSETS[ep.sprite].isExternal) {
+        drawEntity(ctx, ep.sprite, sx, sy, 36, {
+          rotation: ep.angle || 0,
+          shadow: false,
+          tint: '#ef4444',
+          tintAlpha: 0.45
+        });
+      } else {
+        const baseCol = ep.color || '#ef4444';
+        ctx.fillStyle = baseCol;
+        ctx.globalAlpha = 0.30;
+        ctx.beginPath(); ctx.arc(sx, sy, ep.r * 1.7, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = baseCol;
+        ctx.beginPath(); ctx.arc(sx, sy, ep.r, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath(); ctx.arc(sx, sy, Math.max(2.5, ep.r * 0.42), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    const elevNow = getElevation(p.x / WORLD_SIZE, p.y / WORLD_SIZE);
+    const canoeGearLv = p.weapons.canoe_gear || 0;
+    const renderOnCanoe = p.canoeBuff > 0 || (canoeGearLv > 0 && elevNow < sea && !p.portableCanoeDepleted && p.portableCanoeFuel > 0);
+
+    if (elevNow < sea && !renderOnCanoe) {
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(W / 2, H / 2 + 20, 18 + (sec * 24) % 14, 7 + (sec * 10) % 6, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (p.weapons.armor > 0) {
+      ctx.strokeStyle = 'rgba(220, 38, 38, 0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (p.obsidianBuff > 0) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.7)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 31 + Math.sin(sec * 10) * 3, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    const selChar = UI.getSelectedChar();
+    const canoeSpriteKey = selChar === 'girl' ? 'girl_canoe' : 'boy_canoe';
+    const hasCustomCanoeSprite = renderOnCanoe && !!(ASSETS[canoeSpriteKey] && ASSETS[canoeSpriteKey].isExternal);
+
+    ctx.save();
+    if (p.invuln > 0 && Math.floor(sec * 20) % 2 === 0) ctx.globalAlpha = 0.45;
+    const playerTint = p.poisonTimer > 0 ? { tint: '#a855f7', tintAlpha: 0.55 } : {};
+
+    if (hasCustomCanoeSprite) {
+      const canoeBob = Math.sin(sec * 7) * 2.2;
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H / 2 + 18, 40 + (sec * 18) % 12, 12 + (sec * 6) % 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      drawEntity(ctx, canoeSpriteKey, W / 2, H / 2, 82, {
+        flip: p.facingLeft,
+        bob: canoeBob,
+        shadow: false,
+        ...playerTint
+      });
+    } else {
+      const pSize = (ASSETS[selChar] && ASSETS[selChar].isExternal) ? 58 : 46;
+      const canoeBob = renderOnCanoe ? Math.sin(sec * 7) * 2 : 0;
+      const walkBob = p.walkTimer > 0 && !renderOnCanoe ? Math.abs(Math.sin(p.walkTimer * 2)) * -4 : canoeBob;
+
+      drawEntity(ctx, selChar, W / 2, H / 2 - (renderOnCanoe ? 6 : 0), pSize, {
+        flip: p.facingLeft,
+        bob: walkBob,
+        shadow: !renderOnCanoe,
+        ...playerTint
+      });
+
+      if (renderOnCanoe) {
+        drawPlayerCanoeFallback(ctx, W / 2, H / 2, p.facingLeft, sec);
+      }
+    }
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(W / 2 - 24, H / 2 + 32, 48, 6);
+    ctx.fillStyle = p.poisonTimer > 0 ? '#a855f7' : '#22c55e';
+    ctx.fillRect(W / 2 - 24, H / 2 + 32, 48 * Math.max(0, p.hp / p.maxHp), 6);
+
+    let dmgRendered = 0;
+    for (const ef of state.effects) {
+      if (ef.type === 'dmg') {
+        if (dmgRendered >= 22) continue;
+        dmgRendered++;
+        ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = ef.color;
+        ctx.fillText(ef.text, ef.x - camX, ef.y - camY - (0.45 - ef.life) * 24);
+      } else if (ef.type === 'spear_thrust') {
+        const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.24));
+        const thrustRatio = Math.sin(Math.min(1, progress) * Math.PI * 0.85);
+        const lenNow = ef.reach * (0.35 + 0.65 * thrustRatio);
+        const sx1 = ef.x1 - camX, sy1 = ef.y1 - camY;
+        const sx2 = sx1 + Math.cos(ef.angle) * lenNow;
+        const sy2 = sy1 + Math.sin(ef.angle) * lenNow;
+        const alpha = Math.max(0, Math.min(1, (ef.life / (ef.maxLife || 0.24)) * 1.4));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = ef.isEvo ? 'rgba(56, 189, 248, 0.42)' : 'rgba(253, 224, 71, 0.30)';
+        ctx.lineWidth = ef.width * 1.1;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
+
+        const spKey = ef.isEvo ? 'proj_evo_spear' : 'proj_spear';
+        const spAsset = ASSETS[spKey];
+        if (spAsset && spAsset.isExternal) {
+          const midX = (sx1 + sx2) * 0.5;
+          const midY = (sy1 + sy2) * 0.5;
+          const srcToDraw = ef.isEvo ? (getTintedSource(spKey, '#38bdf8', 0.35) || spAsset.source) : spAsset.source;
+          ctx.save();
+          ctx.translate(midX, midY);
+          ctx.rotate(ef.angle);
+          const spLen = Math.max(64, lenNow * 1.05);
+          const spThick = Math.max(36, ef.width * 1.15);
+          ctx.drawImage(srcToDraw, -spLen * 0.45, -spThick * 0.5, spLen, spThick);
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = ef.isEvo ? '#38bdf8' : '#fde68a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(sx2, sy2, 10 + progress * 16, ef.width * 0.65, ef.angle, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (ef.type === 'sword_slash') {
+        const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.26));
+        const sx = ef.x - camX, sy = ef.y - camY;
+        const startA = ef.angle - ef.halfArc;
+        const endA = ef.angle + ef.halfArc;
+        const curBladeA = startA + (endA - startA) * Math.min(1, progress * 1.25);
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, 1 - progress * 0.85));
+        ctx.fillStyle = ef.isEvo ? 'rgba(56, 189, 248, 0.26)' : 'rgba(251, 191, 36, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, ef.radius, startA, curBladeA);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = ef.isEvo ? '#38bdf8' : '#fffbeb';
+        ctx.lineWidth = ef.isEvo ? 6 : 4.5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, ef.radius, startA, curBladeA);
+        ctx.stroke();
+
+        const swAsset = ASSETS.icon_sword;
+        if (swAsset && swAsset.isExternal) {
+          const swSrc = ef.isEvo ? (getTintedSource('icon_sword', '#38bdf8', 0.45) || swAsset.source) : swAsset.source;
+          const bladeCnt = ef.isEvo ? 4 : 1;
+          for (let b = 0; b < bladeCnt; b++) {
+            const ba = curBladeA + (Math.PI * 2 / bladeCnt) * b;
+            const bx = sx + Math.cos(ba) * (ef.radius * 0.68);
+            const by = sy + Math.sin(ba) * (ef.radius * 0.68);
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(ba + Math.PI * 0.25);
+            const bSize = ef.isEvo ? 68 : 54;
+            ctx.drawImage(swSrc, -bSize / 2, -bSize / 2, bSize, bSize);
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      } else if (ef.type === 'boss_aura') {
+        const alpha = Math.max(0, Math.min(1, ef.life / (ef.maxLife || 0.85)));
+        const sx = ef.x - camX, sy = ef.y - camY;
+        const scale = 1.0 + (1 - alpha) * 0.65;
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.65;
+        drawEntity(ctx, ef.sprite, sx, sy, ef.size * scale, { shadow: false, tint: '#ef4444', tintAlpha: 0.75 });
+        ctx.restore();
+      } else if (ef.type === 'ring') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, ef.life * 1.6));
+        const radNow = ef.r * (1.1 - ef.life);
+        const rx = ef.x - camX, ry = ef.y - camY;
+        ctx.strokeStyle = ef.color; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(rx, ry, radNow, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 251, 235, 0.75)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(rx, ry, Math.max(4, radNow * 0.88), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (ef.type === 'jomon_sigil' || ef.type === 'sigil') {
+        const alpha = Math.max(0, Math.min(1, ef.life / (ef.maxLife || 0.82)));
+        const sx = ef.x - camX, sy = ef.y - camY;
+        const radNow = ef.r * (1.12 - alpha * 0.35);
+        drawJomonSigil(ctx, sx, sy, radNow, ef.rot || 0, ef.color || '#fbbf24', ef.theme || 'boar', alpha * 0.9);
+      } else if (ef.type === 'laser') {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, ef.life * 2.4));
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.35)'; ctx.lineWidth = 24;
+        ctx.beginPath(); ctx.moveTo(ef.x1 - camX, ef.y1 - camY); ctx.lineTo(ef.x2 - camX, ef.y2 - camY); ctx.stroke();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)'; ctx.lineWidth = 11;
+        ctx.beginPath(); ctx.moveTo(ef.x1 - camX, ef.y1 - camY); ctx.lineTo(ef.x2 - camX, ef.y2 - camY); ctx.stroke();
+        ctx.strokeStyle = '#fdf4ff'; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(ef.x1 - camX, ef.y1 - camY); ctx.lineTo(ef.x2 - camX, ef.y2 - camY); ctx.stroke();
+        ctx.restore();
+      } else if (ef.type === 'spark' || ef.type === 'mote') {
+        const alpha = Math.max(0, Math.min(1, ef.life / (ef.maxLife || 0.5)));
+        const sx = ef.x - camX, sy = ef.y - camY;
+        const rad = ef.size || 4;
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.32;
+        ctx.fillStyle = ef.color;
+        ctx.beginPath(); ctx.arc(sx, sy, rad * 1.9, 0, Math.PI * 2); ctx.fill();
+
+        ctx.globalAlpha = alpha;
+        ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (ef.type === 'dogu_cast') {
+        const alpha = Math.max(0, Math.min(1, ef.life / (ef.maxLife || 0.85) * 1.35));
+        const sx = ef.x - camX, sy = ef.y - camY;
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.35;
+        ctx.fillStyle = ef.color || '#38bdf8';
+        ctx.beginPath(); ctx.arc(sx, sy, 36, 0, Math.PI * 2); ctx.fill();
+
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#fffbeb';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(sx, sy, 28, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.strokeStyle = ef.color || '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(sx, sy, 23, 0, Math.PI * 2); ctx.stroke();
+
+        drawEntity(ctx, ef.sprite, sx, sy, 44, { shadow: false });
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillText(ef.name, sx, sy - 29);
+        ctx.restore();
+      }
+    }
+
+    if (isAkahoya) {
+      ctx.fillStyle = 'rgba(180, 83, 9, 0.18)'; ctx.fillRect(0, 0, W, H);
+      for (const wp of state.weatherParticles) {
+        ctx.fillStyle = wp.size > 3.5 ? '#fb923c' : '#a8a29e';
+        ctx.fillRect(wp.x, wp.y, wp.size, wp.size);
+      }
+    } else if (isLate || sec < 120) {
+      if (isLate) { ctx.fillStyle = 'rgba(15, 23, 42, 0.22)'; ctx.fillRect(0, 0, W, H); }
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.75)';
+      for (const wp of state.weatherParticles) ctx.fillRect(wp.x, wp.y, wp.size, wp.size);
+    } else if (isPostMid) {
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.42)';
+      for (const wp of state.weatherParticles) ctx.fillRect(wp.x, wp.y, wp.size, wp.size);
+    } else if (isMidAutumn) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.55)';
+      for (const wp of state.weatherParticles) ctx.fillRect(wp.x, wp.y, wp.size + 1, wp.size);
+    }
+
+    // 13. スマホ・タッチ操作時のフローティング仮想ジョイスティック
+    drawVirtualJoystick(ctx, pointer);
+  }
+
+  return { renderFrame };
+})();

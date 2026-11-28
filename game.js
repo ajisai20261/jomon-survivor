@@ -1,0 +1,1566 @@
+// =========================================================================
+// game.js : 縄文サバイバー メインループ・進行管理・UIイベント・仮想スティック入力
+// =========================================================================
+(() => {
+  const {
+    WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS,
+    saveData, save, getElevation, getSeaLevel, isMuraActive
+  } = window.JomonData;
+
+  const Audio = window.JomonAudio;
+  Audio.updateMuteBtn();
+  document.getElementById('muteBtn').onclick = () => Audio.toggleMute();
+  window.addEventListener('pointerdown', () => Audio.init(), { once: true });
+  window.addEventListener('keydown', () => Audio.init(), { once: true });
+
+  const {
+    ASSETS, initAssets, getMuraLandmarkAssetUrl, renderStoryIllustration
+  } = window.JomonAssets;
+
+  const UI = window.JomonUI;
+  const {
+    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, damageEnemy,
+    updateBossBehavior, updateWeapons, updateJomonDogs, updateEquippedDogu
+  } = window.JomonEntities;
+
+  const World = window.JomonWorld;
+  const Render = window.JomonRender;
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let dpr = 1;
+
+  function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    dpr = Math.min(1.2, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  let state = null;
+  let lastTime = 0;
+  let rafId = null;
+  let isUserPaused = false;
+  let hudTickAccum = 0;
+
+  initAssets((loadedKey) => {
+    if (loadedKey && loadedKey.startsWith('tile_')) World.clearTerrainCache();
+    UI.refreshPreviewIcons();
+    if (!document.getElementById('titleScreen').classList.contains('hidden')) UI.renderTitle();
+  });
+
+  function getPortableCanoeMaxFuel(lv) {
+    if (!lv || lv <= 0) return 0;
+    return 8 + (lv - 1) * 6;
+  }
+
+  function getUpgradeIconUrl(upgradeId) {
+    const keyMap = {
+      spear: 'icon_spear',
+      evo_spear: 'icon_spear',
+      sword: 'icon_sword',
+      evo_sword: 'icon_sword',
+      axe: 'proj_stone_axe',
+      evo_axe: 'proj_stone_axe',
+      sling: 'icon_sling',
+      evo_sling: 'icon_sling',
+      doki: 'doki',
+      evo_doki: 'dogu_flame',
+      bow: 'icon_bow',
+      evo_bow: 'icon_bow',
+      dog: 'jomon_dog',
+      evo_dog: 'jomon_dog',
+      canoe_gear: 'icon_canoe_gear',
+      boots: 'icon_boots',
+      mask: 'icon_mask',
+      armor: 'icon_armor',
+      acorn: 'icon_acorn_dango',
+      spirit_feast: 'icon_acorn_dango'
+    };
+    const key = keyMap[upgradeId];
+    if (key && ASSETS[key]) return ASSETS[key].url;
+    return '';
+  }
+
+  function isAnyModalOpen() {
+    const ids = ['openingScreen', 'levelUpScreen', 'discoveryScreen', 'regionConquestScreen', 'resultScreen'];
+    return ids.some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
+    });
+  }
+
+  function closePauseModal() {
+    const modal = document.getElementById('pauseScreen');
+    if (modal) modal.classList.add('hidden');
+    UI.clearKbChoices();
+    isUserPaused = false;
+    if (state) {
+      state.paused = false;
+      lastTime = performance.now();
+    }
+  }
+
+  function togglePause() {
+    if (!state) return;
+    if (isUserPaused) {
+      closePauseModal();
+      return;
+    }
+    if (state.paused || isAnyModalOpen()) return;
+
+    isUserPaused = true;
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+
+    const p = state.player;
+    const sec = Math.floor(state.elapsed);
+    const bc = Math.max(1000, Math.round(11000 - sec * 10));
+    const doguText = p.dogu ? `${p.dogu.name} Lv.${p.dogu.lv}` : '未装備';
+    document.getElementById('pauseStatusText').textContent =
+      `現在年代：BC ${bc.toLocaleString()}年（経過 ${sec} / 1,000秒）\n` +
+      `体力：${Math.ceil(p.hp)} / ${p.maxHp} ｜ Lv.${p.lv} ｜ 所持貝殻：${p.shells}枚\n` +
+      `守護土偶：${doguText} ｜ 今回発見ムラ：${state.newMurasThisRun}ヶ所`;
+
+    const resumeBtn = document.getElementById('resumeGameBtn');
+    const abortBtn = document.getElementById('abortToTitleBtn');
+    resumeBtn.onclick = () => closePauseModal();
+    abortBtn.onclick = () => {
+      closePauseModal();
+      endGame(false);
+    };
+
+    document.getElementById('pauseScreen').classList.remove('hidden');
+    UI.registerKbChoices([resumeBtn, abortBtn]);
+  }
+
+  function openOpeningSequence(startMura, onComplete) {
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+
+    const modal = document.getElementById('openingScreen');
+    const storyEl = document.getElementById('openingStoryText');
+    const btn = document.getElementById('startJourneyBtn');
+
+    renderStoryIllustration('openingVisualCanvas', 'prologue');
+    storyEl.textContent =
+      `氷河期が終わりを告げた紀元前11,000年──。\n` +
+      `マンモスたちが姿を消し、深い森と豊かな海が列島を包み込み始めた。\n\n` +
+      `あなたは「${startMura.name}（${startMura.region}）」から1,000秒（1万年間）の旅に出る。\n` +
+      `縄文海進、鬼界アカホヤ大噴火、そして後期・晩期の試練を生き延び、列島のムラと知恵を紡ぎだせ！`;
+
+    const finishOpening = () => {
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      if (!state) return;
+      state.paused = false;
+      lastTime = performance.now();
+      UI.showEraToast('【縄文草創期】紀元前11,000年・日本列島の旅が始まった！', 4200);
+      UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);
+      UI.showBanner(`${startMura.name} から1万年の旅が始まった！${UI.getGameSpeed() === 2 ? '（2倍速モード）' : ''}`, 3500);
+      if (typeof onComplete === 'function') onComplete();
+    };
+
+    btn.onclick = finishOpening;
+    modal.classList.remove('hidden');
+    UI.registerKbChoices([btn]);
+  }
+
+  function startGame() {
+    document.getElementById('titleScreen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('totalMuraHud').textContent = MURAS.length;
+    UI.syncSpeedButtons();
+    World.resetWorldState();
+    UI.clearMoveKeys();
+    resetPointerStick();
+    isUserPaused = false;
+    hudTickAccum = 0;
+
+    Audio.setMode('pioneer');
+    Audio.startBgm();
+
+    const startMuraId = document.getElementById('spawnMuraSelect').value || 'odai';
+    const startMura = MURAS.find(m => m.id === startMuraId) || MURAS[0];
+    const isBoy = UI.getSelectedChar() === 'boy';
+
+    const unlockedDogus = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
+    const titleSelDogu = document.getElementById('titleDoguSelect');
+    const chosenId = (titleSelDogu && titleSelDogu.value) ? titleSelDogu.value : saveData.equippedDogu;
+    const eqId = chosenId && (saveData.doguLevels[chosenId] || 0) > 0
+      ? chosenId
+      : (unlockedDogus.length > 0 ? unlockedDogus[0].id : null);
+    if (eqId && saveData.equippedDogu !== eqId) {
+      saveData.equippedDogu = eqId;
+      save();
+    }
+    const eqDef = eqId ? DOGU_DEFS.find(d => d.id === eqId) : null;
+    const eqLv = eqDef ? (saveData.doguLevels[eqDef.id] || 1) : 0;
+
+    const weatherParticles = Array.from({ length: 34 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      spdY: 25 + Math.random() * 45, drift: (Math.random() - 0.5) * 35, size: 2 + Math.random() * 2.5
+    }));
+
+    state = {
+      paused: false,
+      elapsed: 0,
+      shake: 0,
+      hitstop: 0,
+      muraHealTick: 0,
+      newMurasThisRun: 0,
+      visitedMurasThisRun: new Set([startMura.id]),
+      earlyWarned: false, midWarned: false, postMidWarned: false,
+      akahoyaWarned: false, kaishinWarned: false, lateWarned: false,
+      rush180Done: false, rush420Done: false,
+      rush600Done: false, rush780Done: false, rush920Done: false,
+      rerollsLeft: saveData.rerollLv || 0,
+      banishesLeft: saveData.banishLv || 0,
+      banishedIds: new Set(),
+      revivesLeft: saveData.reviveLv || 0,
+      runCharms: new Set(),
+      evolutions: new Set(),
+      dogs: [],
+      weatherParticles,
+      player: {
+        x: startMura.nx * WORLD_SIZE,
+        y: startMura.ny * WORLD_SIZE,
+        facingLeft: false, lastMoveAng: 0, walkTimer: 0,
+        invuln: 0,
+        poisonTimer: 0, poisonDps: 0, poisonTick: 0,
+        hp: (isBoy ? 110 : 130) + (saveData.upgrades.hp || 0) * 20,
+        maxHp: (isBoy ? 110 : 130) + (saveData.upgrades.hp || 0) * 20,
+        spd: (isBoy ? 280 : 250) * (1 + (saveData.upgrades.spd || 0) * 0.025),
+        atkMult: 1 + (saveData.upgrades.atk || 0) * 0.15,
+        magnet: 200 * (1 + (saveData.upgrades.mag || 0) * 0.12),
+        crit: isBoy ? 0.22 : 0.08,
+        lv: 1, xp: 0, nextXp: 5, shells: 0,
+        obsidianBuff: 0, canoeBuff: 0,
+        portableCanoeFuel: 0, portableCanoeDepleted: false,
+        weapons: {
+          spear: isBoy ? 1 : 0,
+          sword: 0,
+          axe: 0,
+          sling: isBoy ? 0 : 1,
+          doki: 0,
+          bow: 0,
+          dog: 0,
+          canoe_gear: 0,
+          boots: 0,
+          mask: 0,
+          armor: 0,
+          acorn: 0
+        },
+        timers: { spear: 0, sword: 0, axe: 0, sling: 0, bow: 0, dokiAngle: 0 },
+        dogu: eqDef ? { ...eqDef, lv: eqLv, timer: 1.5 } : null
+      },
+      enemies: [], dyingEnemies: [], projectiles: [], enemyProjectiles: [], pickups: [], effects: [],
+      spawnTimer: 0.6, bossIndex: 0, activeBoss: null
+    };
+
+    document.getElementById('hudDoguSwitchBtn').onclick = () => openDoguSwitchModal(false);
+
+    lastTime = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+
+    openOpeningSequence(startMura);
+  }
+
+  UI.initUI(startGame, togglePause);
+
+  // フローティング仮想ジョイスティック（マルチタッチpointerId識別・基準点追従・アナログ出力）
+  const pointer = {
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    curX: 0,
+    curY: 0,
+    maxR: 54,
+    dx: 0,
+    dy: 0
+  };
+
+  function resetPointerStick() {
+    pointer.active = false;
+    pointer.pointerId = null;
+    pointer.dx = 0;
+    pointer.dy = 0;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (pointer.active) return;
+    pointer.active = true;
+    pointer.pointerId = e.pointerId;
+    pointer.startX = e.clientX;
+    pointer.startY = e.clientY;
+    pointer.curX = e.clientX;
+    pointer.curY = e.clientY;
+    pointer.dx = 0;
+    pointer.dy = 0;
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (!pointer.active || e.pointerId !== pointer.pointerId) return;
+    const vx = e.clientX - pointer.startX;
+    const vy = e.clientY - pointer.startY;
+    const d = Math.hypot(vx, vy);
+    const maxR = pointer.maxR;
+
+    if (d > maxR * 1.45) {
+      // 指を大きく滑らせた場合は外周リングが指に追従する
+      const ang = Math.atan2(vy, vx);
+      pointer.startX = e.clientX - Math.cos(ang) * maxR;
+      pointer.startY = e.clientY - Math.sin(ang) * maxR;
+      pointer.curX = e.clientX;
+      pointer.curY = e.clientY;
+      pointer.dx = Math.cos(ang);
+      pointer.dy = Math.sin(ang);
+    } else if (d > maxR) {
+      const ang = Math.atan2(vy, vx);
+      pointer.curX = pointer.startX + Math.cos(ang) * maxR;
+      pointer.curY = pointer.startY + Math.sin(ang) * maxR;
+      pointer.dx = Math.cos(ang);
+      pointer.dy = Math.sin(ang);
+    } else if (d > 6) {
+      pointer.curX = e.clientX;
+      pointer.curY = e.clientY;
+      const ratio = d / maxR;
+      pointer.dx = (vx / d) * ratio;
+      pointer.dy = (vy / d) * ratio;
+    } else {
+      pointer.curX = e.clientX;
+      pointer.curY = e.clientY;
+      pointer.dx = 0;
+      pointer.dy = 0;
+    }
+  });
+
+  const endPointerIfMatch = e => {
+    if (pointer.active && e.pointerId === pointer.pointerId) {
+      resetPointerStick();
+    }
+  };
+  window.addEventListener('pointerup', endPointerIfMatch);
+  window.addEventListener('pointercancel', endPointerIfMatch);
+
+  function loop(now) {
+    const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (state) {
+      if (!state.paused) {
+        update(rawDt * UI.getGameSpeed(), rawDt);
+      }
+      if (state) {
+        Render.renderFrame(ctx, state, W, H, getPortableCanoeMaxFuel, pointer);
+      }
+    }
+    if (state) rafId = requestAnimationFrame(loop);
+  }
+
+  function tryRevivePlayer() {
+    if (!state || state.revivesLeft <= 0) return false;
+    state.revivesLeft--;
+    const p = state.player;
+    p.hp = Math.max(1, Math.round(p.maxHp * 0.6));
+    p.invuln = 2.0;
+    p.poisonTimer = 0;
+    p.poisonDps = 0;
+    state.shake = 10;
+    Audio.seMuraFound();
+    state.effects.push({
+      type: 'jomon_sigil', x: p.x, y: p.y,
+      r: 185, theme: 'heart', color: '#fde047',
+      rot: 0, rotSpd: 2.4, life: 0.9, maxLife: 0.9
+    });
+    UI.showMajorCutin('REVIVAL', '祖霊の蘇生！', `残りの復活回数：${state.revivesLeft}回`, false, 3200);
+    UI.showBanner(`祖霊の力で復活した！（残り復活 ${state.revivesLeft}回）`, 3800);
+    return true;
+  }
+
+  function damagePlayer(rawDmg, poisonSec = 0, poisonDps = 0) {
+    const p = state.player;
+    if (p.invuln > 0) return;
+    const armorCut = Math.min(0.60, (p.weapons.armor || 0) * 0.12);
+    const charmCut = state.runCharms.has('dogu_fragment') ? 0.80 : 1.0;
+    const finalDmg = Math.max(1, rawDmg * (1 - armorCut) * charmCut);
+    p.hp -= finalDmg;
+    p.invuln = 0.35;
+    state.shake = Math.max(state.shake, 6);
+    Audio.sePlayerHurt();
+
+    if (poisonSec > 0) {
+      p.poisonTimer = Math.max(p.poisonTimer, poisonSec);
+      p.poisonDps = Math.max(p.poisonDps, poisonDps * (1 - armorCut * 0.7));
+      state.effects.push({ type: 'dmg', x: p.x, y: p.y - 26, text: '毒を受けた！', color: '#c084fc', life: 0.9 });
+    }
+
+    if (p.hp <= 0) {
+      if (!tryRevivePlayer()) endGame(false);
+    }
+  }
+
+  function gainXp(val) {
+    const p = state.player;
+    p.xp += val;
+    while (p.xp >= p.nextXp) {
+      p.xp -= p.nextXp;
+      p.lv++;
+      p.nextXp = p.lv < 12
+        ? Math.floor(p.nextXp * 1.15 + 4)
+        : Math.floor(p.nextXp * 1.06 + 12);
+      openLevelUp();
+    }
+  }
+
+  function openDoguSwitchModal(isEraShift = false, eraName = '') {
+    if (!state) return;
+    const unlocked = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
+    if (unlocked.length === 0) return;
+
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    const modal = document.getElementById('levelUpScreen');
+    document.getElementById('levelUpTools').innerHTML = '';
+    modal.querySelector('h2').textContent = isEraShift
+      ? `${eraName}：守護土偶を切り替える？`
+      : '守護土偶の切り替え';
+
+    const list = document.getElementById('choiceList');
+    list.innerHTML = '';
+    const items = [];
+
+    unlocked.forEach(d => {
+      const lv = saveData.doguLevels[d.id] || 1;
+      const isCurrent = state.player.dogu && state.player.dogu.id === d.id;
+      const div = document.createElement('div');
+      div.className = 'choice-item';
+      if (isCurrent) div.style.borderColor = '#38bdf8';
+      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:${isCurrent ? '#7dd3fc' : '#fde68a'};">${d.name} Lv.${lv} ${isCurrent ? '（装備中）' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${d.desc}</div>`;
+      div.onclick = () => {
+        saveData.equippedDogu = d.id;
+        save();
+        state.player.dogu = { ...d, lv, timer: 1.2 };
+        Audio.seDoguMagic(d.id);
+        modal.querySelector('h2').textContent = '縄文の知恵を授かる';
+        modal.classList.add('hidden');
+        UI.clearKbChoices();
+        state.paused = false; lastTime = performance.now();
+        UI.showBanner(`守護土偶を【${d.name} Lv.${lv}】に切り替えた！`, 3200);
+      };
+      list.appendChild(div);
+      items.push(div);
+    });
+
+    const keepBtn = document.createElement('div');
+    keepBtn.className = 'choice-item';
+    keepBtn.innerHTML = `<div style="font-size:14px;color:#a8a29e;text-align:center;">今のまま旅を続ける</div>`;
+    keepBtn.onclick = () => {
+      modal.querySelector('h2').textContent = '縄文の知恵を授かる';
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      state.paused = false; lastTime = performance.now();
+    };
+    list.appendChild(keepBtn);
+    items.push(keepBtn);
+
+    modal.classList.remove('hidden');
+    UI.registerKbChoices(items);
+  }
+
+  function handleEraShift(eraLabel, subText, offerDoguSwitch) {
+    UI.showEraToast(`【${eraLabel}】${subText}`, 4800);
+    UI.showMajorCutin('ERA SHIFT', eraLabel, subText, false, 3800);
+    const unlocked = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
+    if (offerDoguSwitch && unlocked.length >= 2) {
+      openDoguSwitchModal(true, eraLabel);
+    }
+  }
+
+  function update(dt, rawDt = dt) {
+    if (state.hitstop > 0) {
+      state.hitstop = Math.max(0, state.hitstop - dt);
+      return;
+    }
+
+    const p = state.player;
+    state.elapsed += dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+    if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+
+    if (p.poisonTimer > 0) {
+      p.poisonTimer = Math.max(0, p.poisonTimer - dt);
+      p.hp -= p.poisonDps * dt;
+      p.poisonTick += dt;
+      if (p.poisonTick >= 0.85) {
+        p.poisonTick = 0;
+        state.effects.push({ type: 'dmg', x: p.x, y: p.y - 22, text: `-${Math.max(1, Math.round(p.poisonDps))}`, color: '#c084fc', life: 0.45 });
+      }
+      if (p.poisonTimer <= 0) p.poisonDps = 0;
+      if (p.hp <= 0) {
+        if (!tryRevivePlayer()) { endGame(false); return; }
+      }
+    }
+
+    if (state.elapsed >= 1000) { state.elapsed = 1000; endGame(true); return; }
+
+    const sec = state.elapsed;
+    const isAkahoya = sec >= 440 && sec < 520;
+    const isLate = sec >= 840;
+
+    if (state.activeBoss) Audio.setMode('boss');
+    else if (isLate) Audio.setMode('late');
+    else if (isAkahoya) Audio.setMode('crisis');
+    else if (sec < 440) Audio.setMode('pioneer');
+    else Audio.setMode('normal');
+
+    if (p.obsidianBuff > 0) p.obsidianBuff = Math.max(0, p.obsidianBuff - dt);
+    if (p.canoeBuff > 0) p.canoeBuff = Math.max(0, p.canoeBuff - dt);
+
+    if (sec >= 100 && !state.earlyWarned) {
+      state.earlyWarned = true;
+      handleEraShift('縄文早期', '温暖化が進み、定住と貝塚の時代が始まった！', true);
+      if (state.paused) return;
+    }
+    if (sec >= 200 && !state.kaishinWarned) {
+      state.kaishinWarned = true;
+      handleEraShift('縄文前期・縄文海進', '海面が上昇！沿岸や携帯の丸木舟を活用せよ！', true);
+      UI.showBanner('【縄文海進】海面が上昇！沿岸の「丸木舟」やムラの呪術師を活用せよ！', 5000);
+      if (state.paused) return;
+    }
+    if (sec >= 440 && !state.akahoyaWarned) {
+      state.akahoyaWarned = true; state.shake = 14;
+      handleEraShift('鬼界アカホヤ大噴火', '火山灰が列島を襲う！近くのムラへ避難せよ！', true);
+      UI.showBanner('【鬼界アカホヤ噴火】火山灰が列島を襲う！近くのムラ（竪穴住居）へ避難せよ！', 5500);
+      if (state.paused) return;
+    }
+    if (sec >= 520 && !state.midWarned) {
+      state.midWarned = true;
+      handleEraShift('縄文中期', '火山灰が晴れ、火焔土器とクリ林が栄える最盛期へ！', true);
+      if (state.paused) return;
+    }
+    if (sec >= 680 && !state.postMidWarned) {
+      state.postMidWarned = true;
+      handleEraShift('縄文後期', '気候が冷涼化し、環状列石と石剣・土面の祭祀文化が広まった！', true);
+      UI.showBanner('【縄文後期】新たなムラが出現！祭祀と交易のネットワークを広げよ！', 4800);
+      if (state.paused) return;
+    }
+    if (sec >= 840 && !state.lateWarned) {
+      state.lateWarned = true;
+      handleEraShift('縄文晩期', '厳冬と『病霊』が蔓延…土偶の祈りで生き抜け！', true);
+      UI.showBanner('【縄文晩期・寒冷化】厳しい冬と『病霊』が蔓延…土偶の祈りで生き抜け！', 5000);
+      if (state.paused) return;
+    }
+
+    if (sec >= 180 && !state.rush180Done) {
+      state.rush180Done = true; state.shake = 10;
+      UI.showBanner('【大群襲来！】イノシシ・サメとパニック状態のシカ・イルカの超大群！', 4200);
+      for (let i = 0; i < 36; i++) spawnEnemy(state, W, H, 1.3, false, (Math.PI * 2 / 36) * i, 'boar');
+      for (let i = 0; i < 18; i++) spawnEnemy(state, W, H, 1.3, false, (Math.PI * 2 / 18) * i + 0.12, 'deer');
+      for (const e of state.enemies) { if (e.isDeer) e.isStampeding = true; }
+    }
+    if (sec >= 420 && !state.rush420Done) {
+      state.rush420Done = true; state.shake = 12;
+      UI.showBanner('【噴火前兆ラッシュ！】山を追われた獣とシカの超大群が殺到！', 4200);
+      for (let i = 0; i < 42; i++) spawnEnemy(state, W, H, 2.1, false, (Math.PI * 2 / 42) * i);
+      for (let i = 0; i < 20; i++) spawnEnemy(state, W, H, 2.1, false, (Math.PI * 2 / 20) * i + 0.14, 'deer');
+      for (const e of state.enemies) { if (e.isDeer) e.isStampeding = true; }
+    }
+    if (sec >= 600 && !state.rush600Done) {
+      state.rush600Done = true; state.shake = 12;
+      UI.showBanner('【縄文中期・百獣の狂乱！】四方八方から荒ぶる獣の大波が押し寄せる！', 4200);
+      for (let i = 0; i < 54; i++) spawnEnemy(state, W, H, 3.4, false, (Math.PI * 2 / 54) * i);
+    }
+    if (sec >= 780 && !state.rush780Done) {
+      state.rush780Done = true; state.shake = 14;
+      UI.showBanner('【縄文後期・大包囲網！】猛獣と精霊の混成大群が列島を埋め尽くす！', 4200);
+      for (let i = 0; i < 64; i++) spawnEnemy(state, W, H, 4.6, false, (Math.PI * 2 / 64) * i);
+    }
+    if (sec >= 920 && !state.rush920Done) {
+      state.rush920Done = true; state.shake = 16;
+      UI.showBanner('【縄文晩期・最終総攻撃！】無数の病霊と獣の群れが最後の試練として襲いかかる！', 4500);
+      for (let i = 0; i < 74; i++) spawnEnemy(state, W, H, 5.6, true, (Math.PI * 2 / 74) * i);
+    }
+
+    const elev = getElevation(p.x / WORLD_SIZE, p.y / WORLD_SIZE);
+    const sea = getSeaLevel(sec);
+    const inWater = elev < sea;
+    const inDeepSea = elev < sea - 0.035;
+    const inCoast = elev >= sea - 0.035 && elev < sea + 0.014;
+
+    const canoeGearLv = p.weapons.canoe_gear || 0;
+    const maxPortableFuel = getPortableCanoeMaxFuel(canoeGearLv);
+    if (canoeGearLv > 0) {
+      if (!inWater) {
+        if (p.portableCanoeDepleted) {
+          p.portableCanoeDepleted = false;
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 26, text: '携帯丸木船 再使用可能！', color: '#38bdf8', life: 1.1 });
+        }
+        p.portableCanoeFuel = maxPortableFuel;
+      } else if (p.canoeBuff <= 0 && !p.portableCanoeDepleted) {
+        p.portableCanoeFuel = Math.max(0, p.portableCanoeFuel - dt);
+        if (p.portableCanoeFuel <= 0) {
+          p.portableCanoeDepleted = true;
+          UI.showBanner('携帯丸木船の耐久が尽きた！一度陸地を踏むと再び乗船できます。', 3600);
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 26, text: '舟が浸水！陸地で再使用可', color: '#fbbf24', life: 1.3 });
+        }
+      }
+    }
+
+    const isOnCanoe = p.canoeBuff > 0 || (canoeGearLv > 0 && inWater && !p.portableCanoeDepleted && p.portableCanoeFuel > 0);
+
+    const worldRes = World.updateWorldInteractions(state, dt, {
+      gainXp,
+      spawnPickup,
+      onMuraEvent: triggerMuraRandomEvent
+    });
+    if (worldRes.aborted) return;
+
+    if (isAkahoya && !worldRes.nearShelter) {
+      p.hp -= 5.5 * dt;
+      if (p.hp <= 0) {
+        if (!tryRevivePlayer()) { endGame(false); return; }
+      }
+    }
+
+    let miasmaSlow = 1.0;
+    if (isLate) {
+      for (const e of state.enemies) {
+        if (e.isByorei && Math.hypot(p.x - e.x, p.y - e.y) < 120) { miasmaSlow = 0.65; break; }
+      }
+    }
+
+    const keys = UI.keys;
+    let vx = 0, vy = 0;
+    let analogMag = 1.0;
+    if (keys['w'] || keys['arrowup']) vy -= 1;
+    if (keys['s'] || keys['arrowdown']) vy += 1;
+    if (keys['a'] || keys['arrowleft']) vx -= 1;
+    if (keys['d'] || keys['arrowright']) vx += 1;
+
+    if (vx === 0 && vy === 0 && pointer.active && (pointer.dx !== 0 || pointer.dy !== 0)) {
+      vx = pointer.dx;
+      vy = pointer.dy;
+      analogMag = Math.min(1.0, Math.hypot(vx, vy));
+    }
+
+    const vLen = Math.hypot(vx, vy);
+    if (vLen > 0) {
+      if (vx < -0.05) p.facingLeft = true; else if (vx > 0.05) p.facingLeft = false;
+      p.lastMoveAng = Math.atan2(vy, vx);
+      p.walkTimer += dt * 7 * Math.max(0.45, analogMag);
+      let terrainMult = 1.0;
+      if (inDeepSea) terrainMult = isOnCanoe ? 1.42 : 0.52;
+      else if (inCoast) terrainMult = isOnCanoe ? 1.32 : 0.85;
+      const bootsMult = 1 + (p.weapons.boots || 0) * 0.08;
+      terrainMult *= miasmaSlow * bootsMult * analogMag;
+      p.x = Math.max(400, Math.min(WORLD_SIZE - 400, p.x + (vx / vLen) * p.spd * terrainMult * dt));
+      p.y = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + (vy / vLen) * p.spd * terrainMult * dt));
+    } else { p.walkTimer = 0; }
+
+    if (state.bossIndex < DOGU_DEFS.length && !state.activeBoss) {
+      const bDef = DOGU_DEFS[state.bossIndex];
+      if (sec >= bDef.spawnAt) spawnSpiritBoss(state, bDef);
+    }
+
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      const diff = 1.15 + sec / 155;
+      let interval = 1.15, batchCount = 2, maxCap = 24;
+      if (sec >= 840) {
+        interval = 0.25; batchCount = 7; maxCap = 145;
+      } else if (sec >= 680) {
+        interval = 0.28; batchCount = 6; maxCap = 125;
+      } else if (sec >= 520) {
+        interval = 0.32; batchCount = 5; maxCap = 105;
+      } else if (sec >= 440) {
+        interval = 0.38; batchCount = 4; maxCap = 85;
+      } else if (sec >= 200) {
+        interval = 0.54; batchCount = 4; maxCap = 64;
+      } else if (sec >= 100) {
+        interval = 0.78; batchCount = 3; maxCap = 42;
+      }
+      state.spawnTimer = interval;
+      let combatEnemyCount = 0;
+      for (let idx = 0; idx < state.enemies.length; idx++) {
+        const en = state.enemies[idx];
+        if (!en.isDeer && !en.isWhale) combatEnemyCount++;
+      }
+      const roomLeft = maxCap - combatEnemyCount;
+      if (roomLeft > 0) {
+        const spawnCnt = Math.min(batchCount, roomLeft);
+        for (let i = 0; i < spawnCnt; i++) spawnEnemy(state, W, H, diff, isLate);
+      }
+    }
+
+    updateWeapons(state, dt);
+    updateJomonDogs(state, dt);
+    updateEquippedDogu(state, dt);
+
+    if (state.effects.length > 96) {
+      state.effects.splice(0, state.effects.length - 96);
+    }
+
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const pr = state.projectiles[i];
+      if (pr.homing) {
+        const target = getNearestEnemy(state);
+        if (target) {
+          const desired = Math.atan2(target.y - pr.y, target.x - pr.x);
+          const spd = Math.hypot(pr.vx, pr.vy);
+          pr.vx = pr.vx * 0.88 + Math.cos(desired) * spd * 0.12;
+          pr.vy = pr.vy * 0.88 + Math.sin(desired) * spd * 0.12;
+          pr.angle = Math.atan2(pr.vy, pr.vx);
+        }
+      }
+      if (pr.gravity) {
+        pr.vy += pr.gravity * dt;
+      }
+      pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
+      if (pr.spinSpd) {
+        pr.angle = (pr.angle || 0) + pr.spinSpd * dt;
+      }
+      if (pr.kind === 'spirit_boar') {
+        if (!pr.trail) pr.trail = [];
+        pr.trail.push({ x: pr.x, y: pr.y });
+        if (pr.trail.length > 5) pr.trail.shift();
+      }
+      if (pr.life <= 0) { state.projectiles.splice(i, 1); continue; }
+      for (let j = state.enemies.length - 1; j >= 0; j--) {
+        const e = state.enemies[j];
+        if (pr.hitSet && pr.hitSet.has(e)) continue;
+        if (Math.hypot(pr.x - e.x, pr.y - e.y) < pr.r + e.r) {
+          const kbForce = pr.knockback || 180;
+          const pAng = Math.atan2(pr.vy, pr.vx);
+          damageEnemy(state, e, pr.dmg, pr.isSpiritMagic, Math.cos(pAng) * kbForce, Math.sin(pAng) * kbForce);
+          if (pr.pierce > 0) {
+            pr.pierce--; if (!pr.hitSet) pr.hitSet = new Set(); pr.hitSet.add(e);
+          } else { state.projectiles.splice(i, 1); break; }
+        }
+      }
+    }
+
+    for (let i = state.enemyProjectiles.length - 1; i >= 0; i--) {
+      const ep = state.enemyProjectiles[i];
+      ep.x += ep.vx * dt;
+      ep.y += ep.vy * dt;
+      ep.life -= dt;
+      if (ep.life <= 0) { state.enemyProjectiles.splice(i, 1); continue; }
+      if (Math.hypot(ep.x - p.x, ep.y - p.y) < ep.r + 12) {
+        damagePlayer(ep.dmg);
+        state.enemyProjectiles.splice(i, 1);
+        if (!state) return;
+      }
+    }
+
+    const GRID_CELL = 72;
+    const spatialGrid = new Map();
+    for (let idx = 0; idx < state.enemies.length; idx++) {
+      const en = state.enemies[idx];
+      const gx = Math.floor(en.x / GRID_CELL);
+      const gy = Math.floor(en.y / GRID_CELL);
+      const gKey = (gx << 16) ^ gy;
+      let cell = spatialGrid.get(gKey);
+      if (!cell) {
+        cell = [];
+        spatialGrid.set(gKey, cell);
+      }
+      cell.push(idx);
+    }
+
+    const herdSurge = sec >= 440 || state.enemies.length >= 34;
+
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      const distToP = Math.hypot(p.x - e.x, p.y - e.y);
+
+      if (e.isWhale) {
+        e.escapeTimer -= dt;
+        if (e.escapeTimer <= 0 || distToP > 1650) {
+          state.enemies.splice(i, 1);
+          continue;
+        }
+      } else if (e.isDeer && !e.isStampeding && !herdSurge && distToP > 1100) {
+        state.enemies.splice(i, 1);
+        continue;
+      } else if (!e.isBoss && !e.isRaider && distToP > 1450) {
+        let relocated = false;
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const rAng = Math.random() * Math.PI * 2;
+          const rx = Math.max(400, Math.min(WORLD_SIZE - 400, p.x + Math.cos(rAng) * 780));
+          const ry = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + Math.sin(rAng) * 780));
+          const rElev = getElevation(rx / WORLD_SIZE, ry / WORLD_SIZE);
+          if (e.isMarine ? (rElev < sea - 0.004) : (rElev >= sea)) {
+            e.x = rx; e.y = ry; e.anchorX = rx; e.anchorY = ry;
+            relocated = true;
+            break;
+          }
+        }
+        if (!relocated) state.enemies.splice(i, 1);
+        continue;
+      }
+
+      if (e.flashTimer > 0) e.flashTimer = Math.max(0, e.flashTimer - dt);
+      if (e.hitStun > 0) e.hitStun = Math.max(0, e.hitStun - dt);
+
+      if (e.kbX || e.kbY) {
+        e.x += e.kbX * dt;
+        e.y += e.kbY * dt;
+        e.kbX *= Math.pow(0.04, dt);
+        e.kbY *= Math.pow(0.04, dt);
+        if (Math.hypot(e.kbX, e.kbY) < 4) { e.kbX = 0; e.kbY = 0; }
+      }
+
+      if (e.isBoss) {
+        updateBossBehavior(state, e, dt);
+      } else if (e.isRaider) {
+        const ang = Math.atan2(p.y - e.y, p.x - e.x);
+        if (distToP > 270) {
+          e.x += Math.cos(ang) * e.spd * dt;
+          e.y += Math.sin(ang) * e.spd * dt;
+        } else if (distToP < 180) {
+          e.x -= Math.cos(ang) * e.spd * 0.7 * dt;
+          e.y -= Math.sin(ang) * e.spd * 0.7 * dt;
+        }
+        e.facingLeft = Math.cos(ang) < 0;
+        e.shootTimer -= dt;
+        if (e.shootTimer <= 0) {
+          e.shootTimer = 2.1 + Math.random() * 0.8;
+          const isArcher = e.sprite === 'raider_girl';
+          const spd = isArcher ? 315 : 265;
+          state.enemyProjectiles.push({
+            x: e.x, y: e.y,
+            vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+            angle: ang,
+            sprite: isArcher ? 'proj_arrow' : 'proj_spear',
+            r: 7, dmg: 12, color: '#f97316', life: 2.5
+          });
+        }
+      } else if (e.isWhale) {
+        e.x += Math.cos(e.swimAng) * e.spd * dt;
+        e.y += Math.sin(e.swimAng) * e.spd * dt;
+        e.facingLeft = Math.cos(e.swimAng) < 0;
+      } else if (e.isDeer) {
+        if (e.isStampeding || herdSurge) {
+          const stampAng = Math.atan2(p.y - e.y, p.x - e.x) + Math.sin(sec * 3.5 + e.aiSeed) * 0.22;
+          const stampSpd = e.spd * 1.15;
+          const vxMove = Math.cos(stampAng) * stampSpd;
+          const vyMove = Math.sin(stampAng) * stampSpd;
+          e.x += vxMove * dt;
+          e.y += vyMove * dt;
+          if (Math.abs(vxMove) > 4) e.facingLeft = vxMove < 0;
+        } else {
+          const ax = e.anchorX !== undefined ? e.anchorX : e.x;
+          const ay = e.anchorY !== undefined ? e.anchorY : e.y;
+          let rx = 0, ry = 0;
+          if (distToP < 210) {
+            const awayAng = Math.atan2(e.y - p.y, e.x - p.x);
+            const backSpd = e.spd * 0.65;
+            rx = Math.cos(awayAng) * backSpd;
+            ry = Math.sin(awayAng) * backSpd;
+          } else {
+            const toAnchorD = Math.hypot(ax - e.x, ay - e.y);
+            if (toAnchorD > 110) {
+              const backAng = Math.atan2(ay - e.y, ax - e.x);
+              rx = Math.cos(backAng) * (e.spd * 0.35);
+              ry = Math.sin(backAng) * (e.spd * 0.35);
+            } else {
+              e.wanderTimer = (e.wanderTimer || 0) - dt;
+              if (e.wanderTimer <= 0) {
+                e.wanderTimer = 2.2 + Math.random() * 2.5;
+                e.wanderAng = Math.random() * Math.PI * 2;
+              }
+              rx = Math.cos(e.wanderAng) * (e.spd * 0.16);
+              ry = Math.sin(e.wanderAng) * (e.spd * 0.16);
+            }
+          }
+          e.x += rx * dt;
+          e.y += ry * dt;
+          if (Math.abs(rx) > 4) e.facingLeft = rx < 0;
+        }
+      } else if (e.hitStun <= 0) {
+        let ang = Math.atan2(p.y - e.y, p.x - e.x);
+        let moveSpd = e.spd;
+
+        if (e.sprite === 'boar' || e.isShark) {
+          if (distToP < 245 && !e.charging) { e.charging = true; e.chargeTimer = 0.8; e.chargeAng = ang; }
+          if (e.charging) {
+            ang = e.chargeAng; moveSpd = e.spd * (e.isShark ? 2.25 : 2.1);
+            e.chargeTimer -= dt;
+            if (e.chargeTimer <= 0) e.charging = false;
+          }
+        } else if (e.sprite === 'wolf') {
+          const flankAngle = e.packFlank || 0;
+          const surroundBlend = Math.min(1, Math.max(0, (distToP - 65) / 220));
+          ang += flankAngle * surroundBlend + Math.sin(sec * 2.4 + e.aiSeed) * 0.25;
+        } else if (e.sprite === 'orca') {
+          ang += Math.sin(sec * 4.5 + e.aiSeed) * 0.35;
+        } else if (e.sprite === 'sea_lion') {
+          const eElev = getElevation(e.x / WORLD_SIZE, e.y / WORLD_SIZE);
+          moveSpd = eElev < sea + 0.015 ? e.spd * 1.45 : e.spd * 0.72;
+        } else if (e.sprite === 'mamushi' || e.sprite === 'habu' || e.isJellyfish) {
+          const strikeRange = e.sprite === 'habu' ? 230 : (e.isJellyfish ? 190 : 170);
+          if (distToP < strikeRange && !e.striking) {
+            e.striking = true;
+            e.strikeTimer = e.sprite === 'habu' ? 0.55 : 0.45;
+            e.strikeAng = ang;
+          }
+          if (e.striking) {
+            ang = e.strikeAng;
+            moveSpd = e.spd * (e.sprite === 'habu' ? 2.6 : (e.isJellyfish ? 2.1 : 2.2));
+            e.strikeTimer -= dt;
+            if (e.strikeTimer <= 0) e.striking = false;
+          } else {
+            ang += Math.sin(sec * (e.isJellyfish ? 4.5 : 6) + e.aiSeed) * 0.55;
+          }
+        } else if (e.isByorei) {
+          ang += Math.sin(sec * 4 + e.aiSeed) * 0.65;
+        }
+
+        let sepX = 0, sepY = 0;
+        const cgx = Math.floor(e.x / GRID_CELL);
+        const cgy = Math.floor(e.y / GRID_CELL);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const bucket = spatialGrid.get(((cgx + ox) << 16) ^ (cgy + oy));
+            if (!bucket) continue;
+            for (let b = 0; b < bucket.length; b++) {
+              const k = bucket[b];
+              if (i === k) continue;
+              const other = state.enemies[k];
+              if (!other) continue;
+              const minSep = (e.r + other.r) * 1.12;
+              const dx = e.x - other.x, dy = e.y - other.y;
+              const dSq = dx * dx + dy * dy;
+              if (dSq > 0 && dSq < minSep * minSep) {
+                const d = Math.sqrt(dSq);
+                const push = (minSep - d) / minSep;
+                sepX += (dx / d) * push * 135;
+                sepY += (dy / d) * push * 135;
+              }
+            }
+          }
+        }
+
+        const vxMove = Math.cos(ang) * moveSpd + sepX;
+        const vyMove = Math.sin(ang) * moveSpd + sepY;
+        e.x += vxMove * dt;
+        e.y += vyMove * dt;
+        e.facingLeft = vxMove < 0;
+      }
+
+      const hitDist = e.r + 14;
+      const curDist = Math.hypot(p.x - e.x, p.y - e.y);
+      if (curDist < hitDist) {
+        if (e.isWhale) {
+          // クジラは攻撃しない
+        } else if (e.isDeer && !herdSurge && !e.isStampeding) {
+          const pushAng = Math.atan2(p.y - e.y, p.x - e.x);
+          const overlap = hitDist - curDist;
+          p.x += Math.cos(pushAng) * overlap;
+          p.y += Math.sin(pushAng) * overlap;
+        } else {
+          const dmgTaken = e.isBoss ? 24
+            : (e.sprite === 'brown_bear' ? 24
+            : (e.isSuperRedBear ? 22
+            : (e.isWhiteOrca ? 18
+            : (e.sprite === 'sea_lion' ? 14
+            : (e.isShark ? (e.isElite ? 18 : 13)
+            : (e.isElite ? 16 : 10))))));
+          const pSec = e.sprite === 'habu' ? 5.0 : ((e.sprite === 'mamushi' || e.isJellyfish) ? 3.5 : 0);
+          const pDps = e.sprite === 'habu' ? 4.5 : ((e.sprite === 'mamushi' || e.isJellyfish) ? 2.8 : 0);
+          damagePlayer(dmgTaken, pSec, pDps);
+          if (!state) return;
+        }
+      }
+    }
+
+    for (let i = state.dyingEnemies.length - 1; i >= 0; i--) {
+      const de = state.dyingEnemies[i];
+      de.x += de.vx * dt; de.y += de.vy * dt;
+      de.rot += de.rotSpd * dt;
+      de.life -= dt;
+      if (de.life <= 0) state.dyingEnemies.splice(i, 1);
+    }
+
+    if (state.pickups.length > 140) {
+      while (state.pickups.length > 110) {
+        const old = state.pickups.shift();
+        const target = state.pickups.find(pk => pk.type === old.type);
+        if (target) target.val += old.val;
+        else { state.pickups.push(old); break; }
+      }
+    }
+
+    const maskMult = 1 + (p.weapons.mask || 0) * 0.25;
+    const effectiveMagnet = p.magnet * maskMult;
+
+    for (let i = state.pickups.length - 1; i >= 0; i--) {
+      const pk = state.pickups[i];
+      if (pk.popTimer > 0) {
+        pk.x += pk.vx * dt; pk.y += pk.vy * dt;
+        pk.vx *= Math.pow(0.05, dt); pk.vy *= Math.pow(0.05, dt);
+        pk.popTimer -= dt;
+      }
+      const d = Math.hypot(p.x - pk.x, p.y - pk.y);
+      if (pk.forced || (d < effectiveMagnet && pk.popTimer <= 0.08)) {
+        const ang = Math.atan2(p.y - pk.y, p.x - pk.x);
+        const pullSpd = pk.forced ? 680 : 520;
+        pk.x += Math.cos(ang) * pullSpd * dt;
+        pk.y += Math.sin(ang) * pullSpd * dt;
+      }
+      if (d < 24) {
+        if (pk.type === 'xp') { Audio.sePickup(false); gainXp(pk.val); }
+        else if (pk.type === 'shell') { Audio.sePickup(true); p.shells += pk.val; }
+        state.pickups.splice(i, 1);
+      }
+    }
+
+    for (let i = state.effects.length - 1; i >= 0; i--) {
+      const ef = state.effects[i];
+      ef.life -= dt;
+      if (ef.type === 'spark') {
+        ef.x += ef.vx * dt;
+        ef.y += ef.vy * dt;
+        ef.vx *= Math.pow(0.12, dt);
+        ef.vy *= Math.pow(0.12, dt);
+      } else if (ef.type === 'mote') {
+        ef.x += (p.x - ef.x) * Math.min(1, dt * 6.5);
+        ef.y += (p.y - ef.y) * Math.min(1, dt * 6.5) - 24 * dt;
+      } else if (ef.type === 'jomon_sigil') {
+        if (ef.followPlayer) { ef.x = p.x; ef.y = p.y; }
+        ef.rot += (ef.rotSpd || 1.8) * dt;
+      } else if (ef.type === 'sword_slash') {
+        ef.x = p.x;
+        ef.y = p.y;
+      } else if (ef.type === 'dogu_cast') {
+        ef.x = p.x;
+        ef.y = p.y - 46 - (1 - ef.life / (ef.maxLife || 0.85)) * 18;
+      }
+      if (ef.life <= 0) state.effects.splice(i, 1);
+    }
+
+    for (const wp of state.weatherParticles) {
+      wp.y += wp.spdY * dt;
+      wp.x += (wp.drift + Math.sin(sec * 2 + wp.y * 0.02) * 14) * dt;
+      if (wp.y > H) { wp.y = -8; wp.x = Math.random() * W; }
+      if (wp.x < 0) wp.x = W; else if (wp.x > W) wp.x = 0;
+    }
+
+    hudTickAccum += rawDt;
+    if (hudTickAccum >= 0.16) {
+      hudTickAccum = 0;
+      UI.updateHud(state, inCoast, inDeepSea, isOnCanoe);
+    }
+  }
+
+  function openDiscoveryModal(m, conqueredRegion = null) {
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    Audio.seMuraFound();
+
+    const hubTag = UI.REGIONAL_HUB_IDS.includes(m.id) ? '【新スタート拠点解放！】' : '';
+    document.getElementById('discMuraName').textContent = m.name;
+    document.getElementById('discMuraRegion').textContent = `${m.region} ${hubTag}`;
+    document.getElementById('discMuraDesc').textContent = m.desc;
+
+    const imgUrl = getMuraLandmarkAssetUrl(m);
+    const vis = document.getElementById('discMuraVisual');
+    vis.innerHTML = imgUrl ? `<img src="${imgUrl}" style="max-height:92px;max-width:180px;object-fit:contain;">` : '';
+
+    const modal = document.getElementById('discoveryScreen');
+    const closeBtn = document.getElementById('closeDiscoveryBtn');
+    closeBtn.onclick = () => {
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      if (conqueredRegion) {
+        UI.openRegionConquestModal(conqueredRegion, () => {
+          if (!state) return;
+          state.paused = false;
+          lastTime = performance.now();
+        });
+      } else {
+        state.paused = false;
+        lastTime = performance.now();
+      }
+    };
+    modal.classList.remove('hidden');
+    UI.registerKbChoices([closeBtn]);
+  }
+
+  function flushDiscoveryAfterEvent(m, isNewDiscovery, conqueredRegion) {
+    if (!state) return;
+    if (isNewDiscovery) {
+      openDiscoveryModal(m, conqueredRegion);
+      return;
+    }
+    if (conqueredRegion) {
+      state.paused = true;
+      resetPointerStick();
+      UI.openRegionConquestModal(conqueredRegion, () => {
+        if (!state) return;
+        state.paused = false;
+        lastTime = performance.now();
+      });
+    }
+  }
+
+  function triggerMuraRandomEvent(m, isNewDiscovery, conqueredRegion = null) {
+    const p = state.player;
+    const roll = Math.random();
+    const afterSubMenu = () => flushDiscoveryAfterEvent(m, isNewDiscovery, conqueredRegion);
+
+    if (roll < 0.25) {
+      p.shells += 30;
+      p.hp = Math.min(p.maxHp, p.hp + 40);
+      Audio.sePickup(true);
+      UI.showBanner(`【${m.name}】ムラの歓迎：HP+40回復 ＆ 貝殻+30枚！`, 4000);
+    } else if (roll < 0.50) {
+      Audio.sePickup(true);
+      openMerchantMenu(m.name, afterSubMenu);
+      return;
+    } else if (roll < 0.75) {
+      Audio.seMuraFound();
+      openShrineMenu(m.name, afterSubMenu);
+      return;
+    } else {
+      Audio.seBossSpawn();
+      state.shake = 8;
+      UI.showBanner(`【奇襲！】${m.name} の敵対部族に囲まれた！槍と矢を避けて撃退せよ！`, 4500);
+      const count = 7;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 / count) * i;
+        const rx = p.x + Math.cos(a) * 320;
+        const ry = p.y + Math.sin(a) * 320;
+        const isFemale = i % 2 === 1;
+        state.enemies.push({
+          x: rx, y: ry, hp: 55 + state.elapsed * 0.15, maxHp: 55 + state.elapsed * 0.15,
+          spd: 95, r: 16, sprite: isFemale ? 'raider_girl' : 'raider_boy', size: 52,
+          kbResist: 0.7, kbX: 0, kbY: 0, hitStun: 0, aiSeed: i,
+          shootTimer: 1.0 + Math.random() * 1.2,
+          shellChance: 1.0, isBoss: false, isRaider: true, isElite: false, facingLeft: Math.cos(a) > 0, flashTimer: 0
+        });
+      }
+    }
+
+    flushDiscoveryAfterEvent(m, isNewDiscovery, conqueredRegion);
+  }
+
+  function openMerchantMenu(muraName = '', onDone = null) {
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    document.getElementById('levelUpTools').innerHTML = '';
+    const modal = document.getElementById('levelUpScreen');
+    modal.querySelector('h2').textContent = `${muraName}の交易商人（所持貝殻: ${state.player.shells}枚）`;
+    const list = document.getElementById('choiceList');
+    list.innerHTML = '';
+
+    const finishMerchant = (bannerMsg) => {
+      modal.querySelector('h2').textContent = '縄文の知恵を授かる';
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      state.paused = false;
+      lastTime = performance.now();
+      if (bannerMsg) UI.showBanner(bannerMsg, 3800);
+      if (typeof onDone === 'function') onDone();
+    };
+
+    const items = [];
+
+    const unownedCharms = CHARMS.filter(c => !state.runCharms.has(c.id));
+    unownedCharms.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'choice-item';
+      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:#fde68a;">【秘宝】${c.name} — ${c.cost}枚</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${c.desc}</div>`;
+      div.onclick = () => {
+        if (state.player.shells >= c.cost) {
+          state.player.shells -= c.cost;
+          state.runCharms.add(c.id);
+          if (c.id === 'boar_tusk') state.player.atkMult += 0.20;
+          if (c.id === 'amber_magatama') state.player.magnet *= 1.5;
+          if (c.id === 'dogu_fragment') { state.player.maxHp += 40; state.player.hp = state.player.maxHp; }
+          if (c.id === 'jomon_rope') state.player.spd *= 1.18;
+          Audio.sePickup(true);
+          finishMerchant(`交易成立！お守り【${c.name}】を身につけた！`);
+        } else {
+          UI.showBanner('貝殻が足りません！', 2000);
+        }
+      };
+      list.appendChild(div);
+      items.push(div);
+    });
+
+    const fieldGoods = [
+      {
+        id: 'trade_chestnut',
+        name: '完熟クリの実セット',
+        cost: 10,
+        color: '#84cc16',
+        desc: 'その場で HP+40 回復・毒解除 ＆ 経験値+8 を獲得する',
+        apply: () => {
+          const p = state.player;
+          p.hp = Math.min(p.maxHp, p.hp + 40);
+          p.poisonTimer = 0;
+          Audio.seGimmick('chestnut');
+          gainXp(8);
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 24, text: 'クリの実！HP+40', color: '#84cc16', life: 1.2 });
+        }
+      },
+      {
+        id: 'trade_obsidian',
+        name: '黒曜石の鋭刃（砥石済）',
+        cost: 15,
+        color: '#e2e8f0',
+        desc: 'その場で 25秒間 攻撃力+50% ＆ 会心率+25% の鋭刃状態になる',
+        apply: () => {
+          const p = state.player;
+          p.obsidianBuff = Math.max(p.obsidianBuff, 25);
+          Audio.seGimmick('obsidian');
+          state.effects.push({ type: 'ring', x: p.x, y: p.y, r: 95, color: '#94a3b8', life: 0.55 });
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 24, text: '黒曜石の鋭刃！25秒間UP', color: '#e2e8f0', life: 1.3 });
+        }
+      },
+      {
+        id: 'trade_pot',
+        name: '神秘の磁石壺（古い土器）',
+        cost: 12,
+        color: '#e9d5ff',
+        desc: '列島中に散らばる全てのドングリと貝殻をプレイヤーのもとへ一斉吸引する',
+        apply: () => {
+          const p = state.player;
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 / 8) * k;
+            state.pickups.push({
+              type: 'xp', x: p.x + Math.cos(a) * 260, y: p.y + Math.sin(a) * 260,
+              val: 2, vx: 0, vy: 0, popTimer: 0, forced: true
+            });
+          }
+          state.pickups.forEach(pk => { pk.forced = true; pk.popTimer = 0; });
+          Audio.seMuraFound();
+          state.effects.push({ type: 'ring', x: p.x, y: p.y, r: 220, color: '#a855f7', life: 0.65 });
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 24, text: '神秘の磁石壺！全回収！', color: '#e9d5ff', life: 1.3 });
+        }
+      },
+      {
+        id: 'trade_canoe',
+        name: '大型丸木舟の貸し出し',
+        cost: 12,
+        color: '#38bdf8',
+        desc: 'その場で 24秒間 海上を高速航行できる丸木舟に乗船する',
+        apply: () => {
+          const p = state.player;
+          p.canoeBuff = Math.max(p.canoeBuff, 24);
+          Audio.seGimmick('canoe');
+          state.effects.push({ type: 'ring', x: p.x, y: p.y, r: 95, color: '#38bdf8', life: 0.55 });
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 24, text: '丸木舟に乗船！24秒間', color: '#38bdf8', life: 1.3 });
+        }
+      }
+    ];
+
+    const extraCount = unownedCharms.length === 0 ? 3 : 2;
+    const pickedGoods = fieldGoods.sort(() => Math.random() - 0.5).slice(0, extraCount);
+
+    pickedGoods.forEach(g => {
+      const div = document.createElement('div');
+      div.className = 'choice-item';
+      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:${g.color};">【交易品】${g.name} — ${g.cost}枚</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${g.desc}</div>`;
+      div.onclick = () => {
+        if (state.player.shells >= g.cost) {
+          state.player.shells -= g.cost;
+          finishMerchant(`交易成立！【${g.name}】を購入した！`);
+          if (state) g.apply();
+        } else {
+          UI.showBanner('貝殻が足りません！', 2000);
+        }
+      };
+      list.appendChild(div);
+      items.push(div);
+    });
+
+    const leaveBtn = document.createElement('div');
+    leaveBtn.className = 'choice-item';
+    leaveBtn.innerHTML = `<div style="font-size:14px;color:#a8a29e;text-align:center;">取引を終えて旅に戻る</div>`;
+    leaveBtn.onclick = () => finishMerchant(null);
+    list.appendChild(leaveBtn);
+    items.push(leaveBtn);
+
+    modal.classList.remove('hidden');
+    UI.registerKbChoices(items);
+  }
+
+  function openShrineMenu(muraName = '', onDone = null) {
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    document.getElementById('levelUpTools').innerHTML = '';
+    const modal = document.getElementById('levelUpScreen');
+    modal.querySelector('h2').textContent = `${muraName}の呪術師：どのムラへ転移する？`;
+    const list = document.getElementById('choiceList');
+    list.innerHTML = '';
+
+    const finishShrine = (bannerMsg) => {
+      modal.querySelector('h2').textContent = '縄文の知恵を授かる';
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      state.paused = false;
+      lastTime = performance.now();
+      if (bannerMsg) UI.showBanner(bannerMsg, 4000);
+      if (typeof onDone === 'function') onDone();
+    };
+
+    const activeDiscovered = MURAS.filter(m => isMuraActive(m, state.elapsed) && saveData.discoveredMuras.includes(m.id));
+    const picks = activeDiscovered.sort(() => Math.random() - 0.5).slice(0, 3);
+    const items = [];
+
+    picks.forEach(m => {
+      const div = document.createElement('div');
+      div.className = 'choice-item';
+      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:#7dd3fc;">${m.name} へ転移する</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${m.region}</div>`;
+      div.onclick = () => {
+        state.player.x = m.nx * WORLD_SIZE;
+        state.player.y = m.ny * WORLD_SIZE;
+        state.effects.push({
+          type: 'jomon_sigil', x: state.player.x, y: state.player.y,
+          r: 170, theme: 'shell', color: '#38bdf8',
+          rot: 0, rotSpd: 2.5, life: 0.8, maxLife: 0.8
+        });
+        Audio.seMuraFound();
+        finishShrine(`呪術師の力で【${m.name}】へ瞬間移動した！`);
+      };
+      list.appendChild(div);
+      items.push(div);
+    });
+
+    const cancelBtn = document.createElement('div');
+    cancelBtn.className = 'choice-item';
+    cancelBtn.innerHTML = `<div style="font-size:14px;color:#a8a29e;text-align:center;">転移せずにこの場に留まる</div>`;
+    cancelBtn.onclick = () => finishShrine(null);
+    list.appendChild(cancelBtn);
+    items.push(cancelBtn);
+
+    modal.classList.remove('hidden');
+    UI.registerKbChoices(items);
+  }
+
+  function openLevelUp() {
+    state.paused = true; Audio.seLevelUp();
+    UI.clearMoveKeys();
+    resetPointerStick();
+    const modal = document.getElementById('levelUpScreen');
+    const p = state.player;
+    let banishMode = false;
+
+    const MAX_SLOTS = 5;
+    const weaponIds = UPGRADE_POOL.filter(u => u.category === 'weapon').map(u => u.id);
+    const gearIds = UPGRADE_POOL.filter(u => u.category === 'gear').map(u => u.id);
+
+    function buildChoices() {
+      const ownedWeapons = weaponIds.filter(id => (p.weapons[id] || 0) > 0);
+      const ownedGears = gearIds.filter(id => (p.weapons[id] || 0) > 0);
+      const weaponSlotsFull = ownedWeapons.length >= MAX_SLOTS;
+      const gearSlotsFull = ownedGears.length >= MAX_SLOTS;
+
+      modal.querySelector('h2').textContent = banishMode
+        ? '封印する知恵を選択（この周回から除外）'
+        : `縄文の知恵を授かる（武器 ${ownedWeapons.length}/${MAX_SLOTS}・補助 ${ownedGears.length}/${MAX_SLOTS}）`;
+
+      const toolsBox = document.getElementById('levelUpTools');
+      toolsBox.innerHTML = '';
+
+      if ((saveData.rerollLv || 0) > 0) {
+        const rBtn = document.createElement('button');
+        rBtn.type = 'button';
+        rBtn.className = 'choice-tool-btn';
+        rBtn.disabled = state.rerollsLeft <= 0;
+        rBtn.textContent = `🔄 引き直し（残 ${state.rerollsLeft}回）`;
+        rBtn.onclick = () => {
+          if (state.rerollsLeft > 0) {
+            state.rerollsLeft--;
+            banishMode = false;
+            Audio.sePickup(true);
+            buildChoices();
+          }
+        };
+        toolsBox.appendChild(rBtn);
+      }
+
+      if ((saveData.banishLv || 0) > 0) {
+        const bBtn = document.createElement('button');
+        bBtn.type = 'button';
+        bBtn.className = 'choice-tool-btn' + (banishMode ? ' active-mode' : '');
+        bBtn.disabled = state.banishesLeft <= 0;
+        bBtn.textContent = banishMode
+          ? `🚫 封印モード中（候補をクリックで除外）`
+          : `🚫 封印（残 ${state.banishesLeft}回）`;
+        bBtn.onclick = () => {
+          if (state.banishesLeft > 0) {
+            banishMode = !banishMode;
+            buildChoices();
+          }
+        };
+        toolsBox.appendChild(bBtn);
+      }
+
+      const readyEvos = EVOLUTIONS.filter(ev => {
+        const wDef = UPGRADE_POOL.find(u => u.id === ev.weapon);
+        return !state.evolutions.has(ev.id) &&
+               !state.banishedIds.has(ev.id) &&
+               (p.weapons[ev.weapon] || 0) >= (wDef ? wDef.max : 5) &&
+               state.runCharms.has(ev.charm);
+      });
+
+      const avail = UPGRADE_POOL.filter(u => {
+        if (state.banishedIds.has(u.id)) return false;
+        const curLv = p.weapons[u.id] || 0;
+        if (curLv >= u.max) return false;
+        if (curLv === 0) {
+          if (u.category === 'weapon' && weaponSlotsFull) return false;
+          if (u.category === 'gear' && gearSlotsFull) return false;
+        }
+        return true;
+      });
+
+      let choices = [...readyEvos, ...avail.sort(() => Math.random() - 0.5)].slice(0, 3);
+      if (choices.length === 0) {
+        choices = [{
+          id: 'spirit_feast',
+          name: '祖霊の糧（完凸ボーナス）',
+          desc: '全装備が極みに達した！HPを40回復・毒解除し、貝殻を12枚獲得する'
+        }];
+      }
+
+      const list = document.getElementById('choiceList');
+      list.innerHTML = '';
+      const items = [];
+
+      choices.forEach(u => {
+        const isEvo = u.id.startsWith('evo_');
+        const isFeast = u.id === 'spirit_feast';
+        const lv = p.weapons[u.id] || 0;
+        const iconUrl = getUpgradeIconUrl(u.id);
+        const iconHtml = iconUrl
+          ? `<div class="choice-icon-box"><img src="${iconUrl}" alt="${u.name}"></div>`
+          : '';
+        const catTag = u.category === 'weapon' ? '【武器】' : (u.category === 'gear' ? '【補助】' : '');
+
+        const div = document.createElement('div');
+        div.className = 'choice-item choice-item-with-icon';
+        if (banishMode && !isFeast) div.style.borderColor = '#f87171';
+        else if (isEvo) div.style.borderColor = '#38bdf8';
+
+        if (isEvo) {
+          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#38bdf8;">${u.name}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${banishMode ? 'クリックでこの超進化候補を封印します' : u.desc}</div></div>`;
+        } else if (isFeast) {
+          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#4ade80;">${u.name}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${u.desc}</div></div>`;
+        } else {
+          const lvLabel = lv === 0 ? `${catTag} 新規装備 (Lv.1/${u.max})` : `${catTag} (Lv.${lv} → Lv.${lv + 1}/${u.max})`;
+          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#fde68a;">${u.name} <span style="font-size:12px;color:#fcd34d;">${lvLabel}</span></div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${banishMode ? 'クリックでこの候補をこの周回から封印します' : u.desc}</div></div>`;
+        }
+
+        div.onclick = () => {
+          if (banishMode) {
+            if (isFeast) {
+              UI.showBanner('祖霊の糧は封印できません', 1800);
+              return;
+            }
+            state.banishesLeft--;
+            state.banishedIds.add(u.id);
+            banishMode = false;
+            Audio.seHit(false, false);
+            buildChoices();
+            return;
+          }
+          if (isEvo) {
+            state.evolutions.add(u.id);
+            UI.showBanner(`${u.name} に超進化した！`, 4000);
+          } else if (isFeast) {
+            p.hp = Math.min(p.maxHp, p.hp + 40);
+            p.poisonTimer = 0;
+            p.shells += 12;
+            Audio.sePickup(true);
+          } else {
+            p.weapons[u.id] = lv + 1;
+            if (u.id === 'acorn') {
+              p.maxHp += 20;
+              p.hp = p.maxHp;
+              p.poisonTimer = 0;
+            } else if (u.id === 'canoe_gear') {
+              p.portableCanoeDepleted = false;
+              p.portableCanoeFuel = getPortableCanoeMaxFuel(p.weapons.canoe_gear);
+            }
+          }
+          toolsBox.innerHTML = '';
+          modal.classList.add('hidden');
+          UI.clearKbChoices();
+          state.paused = false; lastTime = performance.now();
+        };
+        list.appendChild(div);
+        items.push(div);
+      });
+
+      modal.classList.remove('hidden');
+      UI.registerKbChoices(items);
+    }
+
+    buildChoices();
+  }
+
+  function endGame(cleared) {
+    Audio.stopBgm();
+    if (cleared) Audio.seEndingClear();
+    isUserPaused = false;
+    resetPointerStick();
+
+    const p = state.player;
+    const sec = Math.floor(state.elapsed);
+    const bc = Math.max(1000, Math.round(11000 - sec * 10));
+    saveData.shells += p.shells; saveData.totalDeposited += p.shells;
+    if (cleared) saveData.clearedOnce = true;
+    save();
+
+    const newMuraCnt = state.newMurasThisRun;
+    state = null;
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('pauseScreen').classList.add('hidden');
+    document.getElementById('majorCutin').classList.add('hidden');
+    document.getElementById('eventBanner').classList.add('hidden');
+    document.getElementById('resultScreen').classList.remove('hidden');
+
+    const endCanvas = document.getElementById('endingVisualCanvas');
+    if (cleared) {
+      endCanvas.classList.remove('hidden');
+      renderStoryIllustration('endingVisualCanvas', 'ending');
+      document.getElementById('resultBadge').textContent = '縄文1万年 踏破 ── 新たな時代の夜明け';
+      document.getElementById('resultTitle').textContent = '黄金の稲穂が揺れる大地へ';
+      document.getElementById('resultStory').textContent =
+        "凍てつく晩期の寒さと『病霊』の試練を潜り抜けた紀元前1,000年──。\n" +
+        "鉛色の雪雲が割れ、西の海を渡ってきた人々から一握りの『籾（イネの種）』が手渡された。\n\n" +
+        "自然と寄り添い、貝塚を築き、土偶に祈りを捧げた1万年の記憶は、\n" +
+        "やがて水田に実る黄金色の稲穂へと受け継がれていく……。（完）";
+    } else {
+      endCanvas.classList.add('hidden');
+      document.getElementById('resultBadge').textContent = 'サバイバル記録';
+      document.getElementById('resultTitle').textContent = '列島の大地に還った…';
+      document.getElementById('resultStory').textContent =
+        "旅は途中で途絶えたが、持ち帰った貝殻はムラの貝塚に積み上がり、\n" +
+        "発見したムラの記憶と土偶の加護は、次の世代の旅人へと引き継がれる。";
+    }
+    document.getElementById('resYear').textContent = bc.toLocaleString();
+    document.getElementById('resTime').textContent = sec;
+    document.getElementById('resShells').textContent = p.shells;
+    document.getElementById('resNewMura').textContent = newMuraCnt;
+    document.getElementById('resTotalMura').textContent = saveData.discoveredMuras.length;
+  }
+})();

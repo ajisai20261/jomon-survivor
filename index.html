@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>縄文サバイバー 〜1,000秒・日本列島1万年の旅〜</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; overscroll-behavior: none;
+    background: #0c0a09;
+    font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+    color: #f5f5f4; touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .hidden { display: none !important; }
+
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+  }
+  .hud-top {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .hud-panel {
+    background: rgba(28, 25, 23, 0.84); border: 1px solid rgba(217, 119, 6, 0.55);
+    border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(4px);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5); font-family: sans-serif;
+  }
+  .era-badge {
+    font-size: 14px; font-weight: bold; color: #fbbf24; letter-spacing: 0.04em;
+  }
+  .time-sub { font-size: 12px; color: #d6d3d1; margin-top: 2px; }
+  .bar-wrap {
+    width: 168px; height: 9px; background: #292524; border-radius: 5px;
+    overflow: hidden; margin-top: 4px; border: 1px solid #57534e;
+  }
+  .bar-hp { height: 100%; background: linear-gradient(90deg, #dc2626, #f97316, #22c55e); width: 100%; transition: width 0.12s; }
+  .bar-xp { height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); width: 0%; transition: width 0.12s; }
+
+  /* 装備スロット（5枠×2段） */
+  .equip-hud-wrap {
+    margin-top: 6px; padding-top: 5px;
+    border-top: 1px solid rgba(217, 119, 6, 0.28);
+    display: flex; flex-direction: column; gap: 4px;
+    pointer-events: auto;
+  }
+  .equip-row {
+    display: flex; gap: 4px; align-items: center;
+  }
+  .equip-slot {
+    position: relative; width: 30px; height: 30px; border-radius: 6px;
+    background: rgba(12, 10, 9, 0.52); border: 1px solid rgba(120, 113, 108, 0.45);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .equip-slot.filled {
+    background: rgba(41, 37, 36, 0.92); border-color: rgba(251, 191, 36, 0.65);
+  }
+  .equip-slot.gear.filled {
+    border-color: rgba(168, 162, 158, 0.72);
+  }
+  .equip-slot.evo-ready {
+    border-color: #fde047;
+    box-shadow: 0 0 8px rgba(253, 224, 71, 0.85);
+    animation: slotPulseGold 1.1s infinite alternate;
+  }
+  .equip-slot.evo-done {
+    background: rgba(8, 47, 73, 0.88);
+    border-color: #38bdf8;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+  }
+  @keyframes slotPulseGold {
+    from { box-shadow: 0 0 3px rgba(253, 224, 71, 0.45); }
+    to { box-shadow: 0 0 11px rgba(253, 224, 71, 1); }
+  }
+  .equip-slot img {
+    width: 22px; height: 22px; object-fit: contain; display: block;
+  }
+  .equip-fallback-txt {
+    font-size: 11px; font-weight: bold; color: #fde68a;
+  }
+  .equip-lv {
+    position: absolute; right: 1px; bottom: 0px;
+    font-size: 9px; font-weight: bold; line-height: 1.05;
+    padding: 0 2px; border-radius: 3px;
+    background: rgba(12, 10, 9, 0.86); color: #fef3c7;
+  }
+  .equip-slot.evo-done .equip-lv {
+    background: rgba(3, 105, 161, 0.95); color: #e0f2fe; font-size: 8px;
+  }
+  .equip-catalyst {
+    position: absolute; left: 1px; top: 0px;
+    font-size: 9px; line-height: 1; color: #fde047;
+    text-shadow: 0 0 4px #000, 0 0 6px #f59e0b;
+  }
+
+  .hud-stats { text-align: right; font-size: 12px; line-height: 1.5; }
+  .hud-stats b { color: #fde68a; font-size: 14px; }
+  .hud-controls-row {
+    margin-top: 6px; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap;
+    pointer-events: auto;
+  }
+  .hud-mini-btn {
+    padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(251, 191, 36, 0.55);
+    background: rgba(41, 37, 36, 0.92); color: #fde68a; font-size: 11px; font-weight: bold;
+    cursor: pointer; font-family: sans-serif;
+  }
+  .hud-mini-btn.active {
+    background: #d97706; color: #fffbeb; border-color: #fde68a;
+  }
+
+  #eventBanner {
+    position: fixed; top: calc(148px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(120,53,15,0.92), rgba(180,83,9,0.95), rgba(120,53,15,0.92));
+    border: 1px solid #fbbf24; border-radius: 999px; padding: 6px 18px;
+    font-size: 13px; font-weight: bold; color: #fffbeb; z-index: 15;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.6); white-space: nowrap; max-width: 92vw;
+    overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  }
+
+  #eraToast {
+    position: fixed; top: calc(186px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8;
+    border-radius: 10px; padding: 7px 16px; font-size: 12px; font-weight: bold;
+    color: #e0f2fe; z-index: 14; pointer-events: none; font-family: sans-serif;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5); max-width: 92vw; text-align: center;
+  }
+
+  #majorCutin {
+    position: fixed; top: 32%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 22; pointer-events: none; text-align: center;
+    padding: 16px 32px; border-radius: 14px;
+    background: linear-gradient(90deg, rgba(12,10,9,0.08), rgba(28,25,23,0.94), rgba(12,10,9,0.08));
+    border-top: 2px solid #fbbf24; border-bottom: 2px solid #fbbf24;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.75);
+    min-width: min(88vw, 460px);
+  }
+  #majorCutin.boss-cutin {
+    border-top-color: #f87171; border-bottom-color: #f87171;
+    background: linear-gradient(90deg, rgba(69,10,10,0.12), rgba(41,12,12,0.95), rgba(69,10,10,0.12));
+  }
+  .cutin-kicker {
+    font-size: 11px; letter-spacing: 0.22em; color: #fbbf24; font-family: sans-serif; font-weight: bold;
+  }
+  #majorCutin.boss-cutin .cutin-kicker { color: #fca5a5; }
+  .cutin-title {
+    font-size: clamp(20px, 4.2vw, 30px); font-weight: bold; color: #fffbeb; margin-top: 4px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+  }
+  .cutin-sub {
+    font-size: 12px; color: #e7e5e4; margin-top: 4px; font-family: sans-serif;
+  }
+
+  #bossHud {
+    position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    width: min(86vw, 440px); background: rgba(28, 25, 23, 0.9);
+    border: 1px solid #ef4444; border-radius: 10px; padding: 7px 12px;
+    z-index: 15; pointer-events: none; font-family: sans-serif;
+  }
+  .boss-name { font-size: 12px; font-weight: bold; color: #fca5a5; text-align: center; }
+  .bar-boss-wrap { width: 100%; height: 10px; background: #450a0a; border-radius: 5px; overflow: hidden; margin-top: 4px; }
+  .bar-boss { height: 100%; background: linear-gradient(90deg, #dc2626, #f59e0b); width: 100%; }
+
+  #minimap {
+    position: fixed;
+    right: calc(12px + env(safe-area-inset-right));
+    top: calc(118px + env(safe-area-inset-top));
+    width: 132px; height: 132px;
+    background: rgba(12, 24, 38, 0.88); border: 2px solid rgba(217, 119, 6, 0.7);
+    border-radius: 10px; overflow: hidden; z-index: 12; pointer-events: none;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+  }
+
+  #muteBtn {
+    position: fixed;
+    left: calc(12px + env(safe-area-inset-left));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 35;
+    background: rgba(28, 25, 23, 0.88); border: 1px solid #a8a29e;
+    color: #f5f5f4; border-radius: 8px; padding: 6px 10px; font-size: 12px;
+    cursor: pointer; font-family: sans-serif;
+  }
+
+  /* スマホ縦画面（ポートレート）最適化 */
+  @media (max-width: 600px) {
+    .hud-top {
+      top: calc(6px + env(safe-area-inset-top));
+      left: calc(8px + env(safe-area-inset-left));
+      right: calc(8px + env(safe-area-inset-right));
+      gap: 6px;
+    }
+    .hud-panel { padding: 6px 8px; border-radius: 8px; }
+    .era-badge { font-size: 12px; }
+    .time-sub { font-size: 10px; }
+    .bar-wrap { width: 132px; height: 7px; }
+    .equip-slot { width: 24px; height: 24px; border-radius: 5px; }
+    .equip-slot img { width: 18px; height: 18px; }
+    .equip-lv { font-size: 8px; }
+    .hud-stats { font-size: 10.5px; line-height: 1.38; }
+    .hud-stats b { font-size: 12px; }
+    .hud-controls-row { gap: 4px; margin-top: 4px; }
+    .hud-mini-btn { padding: 5px 6px; font-size: 10px; }
+    #minimap {
+      right: calc(8px + env(safe-area-inset-right));
+      top: calc(96px + env(safe-area-inset-top));
+      width: 94px; height: 94px;
+    }
+    #eventBanner {
+      top: calc(196px + env(safe-area-inset-top));
+      font-size: 11px; padding: 5px 12px;
+    }
+    #eraToast {
+      top: calc(228px + env(safe-area-inset-top));
+      font-size: 11px; padding: 5px 12px;
+    }
+    #bossHud {
+      bottom: calc(48px + env(safe-area-inset-bottom));
+      width: 92vw; padding: 5px 10px;
+    }
+    #muteBtn {
+      padding: 5px 8px; font-size: 11px;
+    }
+  }
+
+  /* スマホ横画面（ランドスケープ低背）最適化 */
+  @media (max-height: 460px) {
+    .hud-top { top: 6px; left: 8px; right: 8px; }
+    .hud-panel { padding: 5px 8px; }
+    .equip-hud-wrap { flex-direction: row; gap: 6px; }
+    .equip-slot { width: 24px; height: 24px; }
+    .equip-slot img { width: 18px; height: 18px; }
+    #minimap { top: 88px; width: 88px; height: 88px; }
+    #eventBanner { top: 88px; font-size: 11px; }
+    #eraToast { top: 120px; font-size: 11px; }
+  }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(12, 10, 9, 0.86);
+    display: flex; align-items: center; justify-content: center; z-index: 30;
+    padding: 16px; backdrop-filter: blur(3px);
+  }
+  .modal-card {
+    width: min(94vw, 520px); max-height: 88vh; overflow-y: auto;
+    background: linear-gradient(180deg, #292524 0%, #1c1917 100%);
+    border: 2px solid #d97706; border-radius: 14px; padding: 20px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.8);
+  }
+  .modal-card h2 { margin: 0 0 10px; font-size: 20px; color: #fbbf24; text-align: center; }
+  .modal-header-sticky {
+    position: sticky; top: -20px; z-index: 2;
+    background: #292524; margin: -20px -20px 12px; padding: 14px 20px 10px;
+    border-bottom: 1px solid rgba(217, 119, 6, 0.35);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .modal-header-sticky h2 { margin: 0; font-size: 18px; text-align: left; }
+
+  #titleScreen {
+    background: radial-gradient(circle at 50% 35%, rgba(120, 53, 15, 0.42), rgba(12, 10, 9, 0.94));
+  }
+  .title-box {
+    text-align: center; max-width: 560px; width: 100%; padding: 14px 18px;
+    max-height: 94vh; overflow-y: auto;
+  }
+  .title-sub { font-size: 12px; letter-spacing: 0.16em; color: #fbbf24; margin-bottom: 6px; font-family: sans-serif; }
+  .title-main {
+    font-size: clamp(28px, 6vw, 44px); font-weight: bold; color: #fef3c7;
+    text-shadow: 0 4px 18px rgba(217, 119, 6, 0.65); margin: 0 0 8px; line-height: 1.2;
+  }
+  .title-desc { font-size: 13px; color: #d6d3d1; line-height: 1.6; margin-bottom: 12px; font-family: sans-serif; }
+
+  .char-select-row {
+    display: flex; gap: 10px; justify-content: center; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .char-card {
+    flex: 1 1 150px; max-width: 230px; background: rgba(28, 25, 23, 0.9);
+    border: 2px solid #57534e; border-radius: 12px; padding: 10px; cursor: pointer;
+    transition: all 0.15s; text-align: center; font-family: sans-serif;
+  }
+  .char-card.selected {
+    border-color: #fbbf24; background: rgba(120, 53, 15, 0.35);
+    box-shadow: 0 0 16px rgba(251, 191, 36, 0.3);
+  }
+  .char-portrait {
+    width: 68px; height: 68px; margin: 0 auto 6px; border-radius: 50%;
+    background: rgba(12, 10, 9, 0.65); border: 1px solid rgba(251, 191, 36, 0.45);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .char-name { font-size: 14px; font-weight: bold; color: #fef3c7; }
+  .char-role { font-size: 11px; color: #fbbf24; margin-top: 2px; }
+  .char-perk { font-size: 11px; color: #d6d3d1; margin-top: 4px; line-height: 1.35; }
+
+  .spawn-select-box {
+    margin: 0 auto 10px; max-width: 440px; background: rgba(28, 25, 23, 0.88);
+    border: 1px solid rgba(217, 119, 6, 0.45); border-radius: 10px; padding: 8px 12px;
+    font-family: sans-serif; text-align: left;
+  }
+  .spawn-select-box label { display: block; font-size: 11px; color: #fde68a; margin-bottom: 4px; font-weight: bold; }
+  .spawn-select-box select {
+    width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid #78716c;
+    background: #1c1917; color: #fef3c7; font-size: 13px; font-family: sans-serif;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #d97706, #92400e);
+    border: 1px solid #fbbf24; color: #fffbeb; font-size: 16px; font-weight: bold;
+    padding: 12px 28px; border-radius: 12px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(217, 119, 6, 0.45); font-family: sans-serif;
+  }
+  .btn-secondary {
+    background: rgba(41, 37, 36, 0.9); border: 1px solid #78716c;
+    color: #e7e5e4; font-size: 13px; padding: 8px 14px; border-radius: 10px;
+    cursor: pointer; font-family: sans-serif; margin: 4px;
+  }
+  .btn-danger-outline {
+    background: rgba(69, 10, 10, 0.75); border: 1px solid #f87171;
+    color: #fecaca; font-size: 12px; padding: 7px 12px; border-radius: 10px;
+    cursor: pointer; font-family: sans-serif; margin: 4px;
+  }
+
+  .choice-list { display: flex; flex-direction: column; gap: 10px; }
+  .choice-item {
+    background: rgba(41, 37, 36, 0.95); border: 1px solid #78716c; border-radius: 10px;
+    padding: 12px; cursor: pointer; transition: all 0.15s; text-align: left;
+  }
+  .choice-item:hover, .choice-item.kb-selected {
+    border-color: #fbbf24; background: rgba(120, 53, 15, 0.45); transform: translateY(-1px);
+  }
+  .choice-item.kb-selected {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55);
+  }
+  .choice-item-with-icon {
+    display: flex; align-items: center; gap: 14px; text-align: left;
+  }
+  .choice-icon-box {
+    flex: 0 0 54px; width: 54px; height: 54px; border-radius: 10px;
+    background: rgba(18, 14, 10, 0.72); border: 1px solid rgba(253, 230, 138, 0.35);
+    display: flex; align-items: center; justify-content: center; padding: 5px;
+  }
+  .choice-icon-box img {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+  }
+  .choice-text-box {
+    flex: 1; min-width: 0;
+  }
+  .levelup-tools {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  .choice-tool-btn {
+    padding: 5px 10px; border-radius: 8px; border: 1px solid #a8a29e;
+    background: rgba(28, 25, 23, 0.92); color: #fde68a; font-size: 11px;
+    font-weight: bold; cursor: pointer; font-family: sans-serif;
+  }
+  .choice-tool-btn.active-mode {
+    border-color: #f87171; background: rgba(127, 29, 29, 0.85); color: #fecaca;
+  }
+  .choice-tool-btn:disabled {
+    opacity: 0.4; cursor: not-allowed;
+  }
+
+  .story-canvas {
+    width: 100%; height: 148px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, 0.45);
+    display: block; margin-bottom: 12px; background: #0c0a09;
+  }
+
+  .shop-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(41, 37, 36, 0.85); border: 1px solid #57534e; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 8px; font-family: sans-serif; gap: 8px;
+  }
+  .shop-btn {
+    background: #b45309; border: 1px solid #fbbf24; color: #fff; border-radius: 8px;
+    padding: 6px 12px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
+  }
+  .shop-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .mura-card {
+    background: rgba(41, 37, 36, 0.8); border-left: 4px solid #d97706;
+    border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; font-family: sans-serif;
+  }
+  .mura-card.locked { opacity: 0.5; border-left-color: #57534e; }
+  .mura-card.hub-mura { border-right: 2px solid rgba(56, 189, 248, 0.55); }
+
+  .region-box {
+    background: rgba(28, 25, 23, 0.75); border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: 10px; padding: 10px; margin-bottom: 12px; font-family: sans-serif;
+  }
+  .region-card {
+    background: rgba(41, 37, 36, 0.82); border: 1px solid #57534e;
+    border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;
+  }
+  .region-card.conquered {
+    border-color: #fbbf24; background: rgba(120, 53, 15, 0.28);
+  }
+  .region-badge {
+    display: inline-block; font-size: 10px; font-weight: bold; padding: 1px 6px;
+    border-radius: 999px; margin-left: 6px;
+  }
+  .region-badge.done {
+    background: rgba(251, 191, 36, 0.22); color: #fde68a; border: 1px solid #fbbf24;
+  }
+  .region-badge.todo {
+    background: rgba(87, 83, 78, 0.35); color: #d6d3d1; border: 1px solid #78716c;
+  }
+
+  .result-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    margin: 12px 0; font-family: sans-serif; font-size: 13px;
+  }
+  .result-cell {
+    background: rgba(41, 37, 36, 0.9); border: 1px solid #57534e; border-radius: 8px; padding: 8px;
+    text-align: center;
+  }
+  .result-cell b { display: block; font-size: 16px; color: #fde68a; margin-top: 2px; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-panel">
+      <div class="era-badge" id="eraLabel">縄文草創期</div>
+      <div class="time-sub" id="timeLabel">BC 11,000年（0 / 1000秒）</div>
+      <div class="bar-wrap"><div class="bar-hp" id="hpBar"></div></div>
+      <div class="bar-wrap" style="height:6px;"><div class="bar-xp" id="xpBar"></div></div>
+      <div class="equip-hud-wrap" id="equipHud">
+        <div class="equip-row" id="equipWeaponRow"></div>
+        <div class="equip-row" id="equipGearRow"></div>
+      </div>
+    </div>
+    <div class="hud-panel hud-stats">
+      <div>Lv.<b id="lvVal">1</b> ｜ 貝殻:<b id="shellVal">0</b></div>
+      <div>発見ムラ:<b id="muraVal">1</b>/<span id="totalMuraHud">88</span> ｜ 制覇地方:<b id="regionVal">0</b>/11</div>
+      <div id="buffVal" style="color:#7dd3fc;font-size:11px;"></div>
+      <div class="hud-controls-row">
+        <button type="button" class="hud-mini-btn hidden" id="hudDoguSwitchBtn">🗿 土偶切替</button>
+        <button type="button" class="hud-mini-btn" id="speed1Btn">1倍速</button>
+        <button type="button" class="hud-mini-btn" id="speed2Btn">2倍速</button>
+        <button type="button" class="hud-mini-btn" id="hudPauseBtn">⏸ 一時停止</button>
+      </div>
+    </div>
+  </div>
+  <div id="eventBanner" class="hidden"></div>
+  <div id="eraToast" class="hidden"></div>
+  <div id="majorCutin" class="hidden">
+    <div class="cutin-kicker" id="cutinKicker">ERA SHIFT</div>
+    <div class="cutin-title" id="cutinTitle">縄文草創期</div>
+    <div class="cutin-sub" id="cutinSub"></div>
+  </div>
+  <div id="bossHud" class="hidden">
+    <div class="boss-name" id="bossName">精霊ボス</div>
+    <div class="bar-boss-wrap"><div class="bar-boss" id="bossHpBar"></div></div>
+  </div>
+  <canvas id="minimap" width="132" height="132"></canvas>
+</div>
+
+<button type="button" id="muteBtn">🔊 縄文サウンド: ON</button>
+
+<div id="titleScreen" class="overlay">
+  <div class="title-box">
+    <div class="title-sub">BC 11,000 〜 BC 1,000 ・ 日本列島10,000年サバイバル</div>
+    <h1 class="title-main">縄文サバイバー</h1>
+    <p class="title-desc">
+      氷河期の終わりから1,000秒（1万年間）を生き延びろ！<br>
+      ムラを発見して知恵と貝殻を集め、日本列島の夜明けを迎えよう。
+    </p>
+
+    <div class="char-select-row">
+      <div class="char-card selected" id="charBoyCard">
+        <div class="char-portrait" id="charBoyPreview"></div>
+        <div class="char-name">ヤマト（狩人）</div>
+        <div class="char-role">初期武器：黒曜石の槍</div>
+        <div class="char-perk">俊敏な足運び＆高い会心率</div>
+      </div>
+      <div class="char-card" id="charGirlCard">
+        <div class="char-portrait" id="charGirlPreview"></div>
+        <div class="char-name">スズ（採集の巫女）</div>
+        <div class="char-role">初期武器：投石紐</div>
+        <div class="char-perk">高い最大HP＆堅実な耐久力</div>
+      </div>
+    </div>
+
+    <div class="spawn-select-box">
+      <label for="spawnMuraSelect">📍 旅立ちのムラ（草創期 0秒出現の拠点から選択）</label>
+      <select id="spawnMuraSelect"></select>
+    </div>
+
+    <div class="spawn-select-box hidden" id="titleDoguSelectBox">
+      <label for="titleDoguSelect">🗿 守護土偶の事前装備（解放済み土偶から選択）</label>
+      <select id="titleDoguSelect"></select>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <button type="button" class="btn-primary" id="startBtn">1万年の旅に出る</button>
+    </div>
+    <div>
+      <button type="button" class="btn-secondary" id="openShopBtn">🏺 貝塚の祭壇（永続強化）</button>
+      <button type="button" class="btn-secondary" id="openMuraBtn">🗺️ 縄文遺跡図鑑（<span id="titleMuraCnt">1</span>/<span id="titleTotalMura">88</span>）</button>
+      <button type="button" class="btn-secondary" id="openHowToBtn">📖 遊び方・時代年表</button>
+    </div>
+    <div style="margin-top:6px;">
+      <button type="button" class="btn-danger-outline" id="resetSaveBtn">🗑️ 進行データ初期化</button>
+    </div>
+  </div>
+</div>
+
+<div id="openingScreen" class="overlay hidden">
+  <div class="modal-card" style="text-align:center;">
+    <div style="font-size:11px;color:#fbbf24;letter-spacing:0.16em;font-family:sans-serif;font-weight:bold;">PROLOGUE ・ BC 11,000</div>
+    <h2 style="margin-top:4px;">縄文一万年の夜明けへ</h2>
+    <canvas id="openingVisualCanvas" class="story-canvas" width="460" height="148"></canvas>
+    <p id="openingStoryText" style="font-size:13px;line-height:1.75;color:#e7e5e4;white-space:pre-line;text-align:left;background:rgba(12,10,9,0.55);padding:12px;border-radius:10px;font-family:sans-serif;"></p>
+    <button type="button" class="btn-primary" id="startJourneyBtn" style="margin-top:8px;">▶ 旅を始める（Enter / タップ）</button>
+  </div>
+</div>
+
+<div id="pauseScreen" class="overlay hidden">
+  <div class="modal-card" style="text-align:center;">
+    <div style="font-size:11px;color:#fbbf24;letter-spacing:0.16em;font-family:sans-serif;font-weight:bold;">PAUSED</div>
+    <h2 style="margin-top:4px;">旅の一時休止</h2>
+    <p id="pauseStatusText" style="font-size:13px;line-height:1.7;color:#e7e5e4;font-family:sans-serif;background:rgba(12,10,9,0.55);padding:12px;border-radius:10px;"></p>
+    <div class="choice-list" style="margin-top:12px;">
+      <div class="choice-item" id="resumeGameBtn" style="text-align:center;border-color:#fbbf24;">
+        <div style="font-size:15px;font-weight:bold;color:#fef3c7;">▶ 旅を再開する（Esc / タップ）</div>
+      </div>
+      <div class="choice-item" id="abortToTitleBtn" style="text-align:center;">
+        <div style="font-size:14px;font-weight:bold;color:#fca5a5;">🏠 旅を切り上げてタイトルへ戻る（貝殻は持ち帰り）</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="levelUpScreen" class="overlay hidden">
+  <div class="modal-card">
+    <h2>縄文の知恵を授かる</h2>
+    <div id="levelUpTools" class="levelup-tools"></div>
+    <div class="choice-list" id="choiceList"></div>
+  </div>
+</div>
+
+<div id="discoveryScreen" class="overlay hidden">
+  <div class="modal-card" style="text-align:center;">
+    <div style="font-size:11px;color:#fbbf24;letter-spacing:0.15em;font-family:sans-serif;">NEW MURA DISCOVERED</div>
+    <h2 id="discMuraName" style="margin-top:4px;">ムラ名</h2>
+    <div id="discMuraRegion" style="font-size:12px;color:#fde68a;font-family:sans-serif;margin-bottom:8px;"></div>
+    <div id="discMuraVisual" style="min-height:92px;display:flex;align-items:center;justify-content:center;margin-bottom:8px;"></div>
+    <p id="discMuraDesc" style="font-size:13px;line-height:1.65;color:#e7e5e4;font-family:sans-serif;text-align:left;background:rgba(12,10,9,0.55);padding:10px 12px;border-radius:10px;"></p>
+    <button type="button" class="btn-primary" id="closeDiscoveryBtn" style="margin-top:8px;">旅を続ける</button>
+  </div>
+</div>
+
+<div id="regionConquestScreen" class="overlay hidden">
+  <div class="modal-card" style="text-align:center;">
+    <div style="font-size:11px;color:#fde047;letter-spacing:0.16em;font-family:sans-serif;font-weight:bold;">REGION CONQUERED ＆ ENCYCLOPEDIA REGISTERED</div>
+    <h2 id="regConqName" style="margin-top:4px;">〇〇地方 全ムラ制覇！</h2>
+    <div id="regConqSubtitle" style="font-size:14px;font-weight:bold;color:#fde68a;font-family:sans-serif;margin-bottom:10px;"></div>
+    <p id="regConqDesc" style="font-size:13px;line-height:1.65;color:#f5f5f4;font-family:sans-serif;text-align:left;background:rgba(12,10,9,0.62);border:1px solid rgba(251,191,36,0.4);padding:12px;border-radius:10px;"></p>
+    <div style="font-size:11px;color:#7dd3fc;font-family:sans-serif;margin-top:8px;">✓ 縄文遺跡図鑑の「地方制覇コレクション」に登録されました</div>
+    <button type="button" class="btn-primary" id="closeRegionConquestBtn" style="margin-top:10px;">旅を続ける</button>
+  </div>
+</div>
+
+<div id="shopScreen" class="overlay hidden">
+  <div class="modal-card">
+    <h2>🏺 貝塚の祭壇（累計貝殻: <span id="shopShells">0</span>枚）</h2>
+    <div id="shopList"></div>
+    <div style="text-align:center;margin-top:12px;">
+      <button type="button" class="btn-secondary" id="closeShopBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="muraScreen" class="overlay hidden">
+  <div class="modal-card">
+    <div class="modal-header-sticky">
+      <h2>🗺️ 縄文遺跡図鑑（<span id="muraBookCnt">0</span>/<span id="muraBookTotal">88</span>）</h2>
+      <button type="button" class="btn-secondary" id="closeMuraTopBtn" style="margin:0;padding:6px 12px;">✕ 閉じる</button>
+    </div>
+    <div id="regionConquestBox" class="region-box"></div>
+    <div id="muraList"></div>
+    <div style="text-align:center;margin-top:12px;">
+      <button type="button" class="btn-secondary" id="closeMuraBtn">タイトルへ戻る</button>
+    </div>
+  </div>
+</div>
+
+<div id="howToScreen" class="overlay hidden">
+  <div class="modal-card">
+    <h2>📖 遊び方・縄文1万年年表</h2>
+    <div style="font-size:12.5px;line-height:1.65;font-family:sans-serif;color:#e7e5e4;">
+      <p><b>■ 操作方法：</b> 移動は画面タッチ＆ドラッグ（仮想スティック表示）、または WASD / 矢印キー。選択画面はタップまたは ↑↓ / WS と Enter / Space に対応。攻撃と土偶の祈りは自動発動します。</p>
+      <p><b>■ 時代と自然の変遷（全1,000秒）：</b><br>
+      ・<b>0〜100秒（草創期）</b>：氷河期明けの旅立ち。<br>
+      ・<b>100〜200秒（早期）</b>：定住と貝塚の広がり。<br>
+      ・<b>200〜460秒（前期・縄文海進）</b>：海面が上昇！沿岸の「丸木舟」で水上を素早く移動できます。<br>
+      ・<b>460〜540秒（鬼界アカホヤ大噴火）</b>：火山灰が降り注ぐ危機！ムラの近くへ避難してHPを守りましょう。<br>
+      ・<b>540〜760秒（中期）</b>：火焔土器とクリ林が栄える最盛期。<br>
+      ・<b>760〜1,000秒（晩期）</b>：寒冷化と『病霊』の試練を乗り越え、紀元前1,000年の夜明けを目指します。</p>
+      <p><b>■ 地方制覇と図鑑登録：</b> 全11地方のムラをすべて発見すると地方制覇となり、その地域の縄文解説が表示され図鑑に登録されます。</p>
+    </div>
+    <div style="text-align:center;margin-top:12px;">
+      <button type="button" class="btn-secondary" id="closeHowToBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="resultScreen" class="overlay hidden">
+  <div class="modal-card" style="text-align:center;">
+    <div id="resultBadge" style="font-size:12px;color:#fbbf24;font-family:sans-serif;"></div>
+    <h2 id="resultTitle" style="margin-top:4px;"></h2>
+    <canvas id="endingVisualCanvas" class="story-canvas hidden" width="460" height="148"></canvas>
+    <p id="resultStory" style="font-size:13px;line-height:1.75;color:#e7e5e4;white-space:pre-line;text-align:left;background:rgba(12,10,9,0.55);padding:12px;border-radius:10px;"></p>
+    <div class="result-grid">
+      <div class="result-cell">到達年代<b id="resYear">BC 11,000</b></div>
+      <div class="result-cell">生存時間<b id="resTime">0</b>秒</div>
+      <div class="result-cell">獲得貝殻<b id="resShells">0</b>枚</div>
+      <div class="result-cell">今回新発見ムラ<b id="resNewMura">0</b>ヶ所（累計<span id="resTotalMura">1</span>）</div>
+    </div>
+    <button type="button" class="btn-primary" id="backTitleBtn">タイトルへ戻る</button>
+  </div>
+</div>
+
+<script src="jomon_dem.js"></script>
+<script src="data.js"></script>
+<script src="audio.js"></script>
+<script src="assets.js"></script>
+<script src="ui.js"></script>
+<script src="entities.js"></script>
+<script src="world.js"></script>
+<script src="render.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

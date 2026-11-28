@@ -1,0 +1,369 @@
+// =========================================================================
+// data.js : 定数・DEM標高展開・全国88遺跡・11地方解説・セーブ管理
+// =========================================================================
+window.JomonData = (() => {
+  const WORLD_SIZE = 50000;
+  const GIMMICK_CELL = 680;
+  const ERA_LIMIT_SEC = 1000;
+  const STORAGE_KEY = 'jomon_survivor_v4_100muras';
+
+  // DEM Base64 から 512x512 標高グリッドを展開
+  let demGrid = null;
+  function ensureDemGrid() {
+    if (demGrid) return demGrid;
+    if (typeof window === 'undefined') return null;
+    const size = window.JOMON_DEM_SIZE || 512;
+    const b64 = window.JOMON_DEM_B64 || '';
+    if (!b64) return null;
+    try {
+      const bin = atob(b64);
+      const arr = new Uint8Array(size * size);
+      for (let i = 0; i < arr.length; i++) {
+        arr[i] = i < bin.length ? bin.charCodeAt(i) : 0;
+      }
+      demGrid = { size, arr };
+    } catch (_) {
+      demGrid = null;
+    }
+    return demGrid;
+  }
+
+  if (typeof window !== 'undefined' && typeof window.getRealJapanElevation !== 'function') {
+    window.getRealJapanElevation = (nx, ny) => {
+      const g = ensureDemGrid();
+      if (!g) return 0.20;
+      const cx = Math.max(0, Math.min(g.size - 1, Math.floor(nx * g.size)));
+      const cy = Math.max(0, Math.min(g.size - 1, Math.floor(ny * g.size)));
+      return g.arr[cy * g.size + cx] / 255;
+    };
+  }
+
+  const REGION_LORE = {
+    '北海道': {
+      title: '周堤墓と北の海洋漁労文化',
+      desc: 'サケ漁や噴火湾・オホーツク海のクジラ・海獣漁で定住が発展。大きな土盛りで囲んだ集団墓「周堤墓」や漆工芸が栄え、海峡を越えて本州とも交易しました。'
+    },
+    '東北': {
+      title: '巨大集落と遮光器土偶の都',
+      desc: '三内丸山などの巨大集落や大湯・伊勢堂岱の環状列石が発展。晩期には精緻な「亀ヶ岡式土器」や「遮光器土偶」、美しい赤漆器を生み出しました。'
+    },
+    '関東': {
+      title: '奥東京湾と日本最大級の貝塚群',
+      desc: '縄文海進で内陸まで海が広がり、加曽利貝塚など日本最大級の馬蹄形・環状貝塚が密集。立体的な「勝坂式土器」や精巧な耳飾り文化も栄えました。'
+    },
+    '北陸': {
+      title: '火焔型土器とヒスイ交易圏',
+      desc: '豪雪の信濃川流域で炎が渦巻く「火焔型土器」が誕生。糸魚川産のヒスイ加工工房が栄え、丸木舟による日本海交易で列島各地へ大珠を届けました。'
+    },
+    '中部': {
+      title: '黒曜石鉱山と土偶の祈り',
+      desc: '霧ヶ峰・星ヶ塔の黒曜石採掘と広域交易が発達。八ヶ岳山麓や甲府盆地では堅果類の貯蔵技術とともに、「縄文のビーナス」など豊かな土偶文化が花開きました。'
+    },
+    '東海': {
+      title: '貝輪と縄文犬埋葬の沿岸文化',
+      desc: '黒潮の海と浜名湖・伊勢湾の汽水域で漁労・貝採集が発達。イモガイ等の「貝輪」づくりや抜歯風習、狩猟の相棒である縄文犬を丁寧に埋葬する文化が残ります。'
+    },
+    '近畿': {
+      title: '古琵琶湖と東西文化の交差点',
+      desc: '琵琶湖の湖底貝塚やトチノキ加工場が発達し、東日本と西日本の縄文文化が交差する回廊となりました。晩期には東北の亀ヶ岡式土器まで運び込まれています。'
+    },
+    '中国': {
+      title: '瀬戸内の海と渓谷岩陰の暮らし',
+      desc: '穏やかな瀬戸内海の貝塚・丸木舟交易と、山陰の古湾ラグーン漁労が発達。中国山地の帝釈峡では岩陰を住まいとする狩猟採集生活が長く受け継がれました。'
+    },
+    '四国': {
+      title: '黒潮漁労と女神線刻礫の聖地',
+      desc: '黒潮がぶつかる南西部のリアス式海岸で外洋漁労と貝塚が発展。四国山地の渓谷・上黒岩岩陰では、日本最古級の女神線刻礫が祈りの対象として残されました。'
+    },
+    '九州': {
+      title: '最古級の定住とアカホヤ後の再生',
+      desc: '上野原など日本最古級の定住集落が栄えるも、鬼界アカホヤ大噴火で打撃を受け再起。晩期の北部九州・菜畑では大陸から最初の水田稲作を受け入れました。'
+    },
+    '沖縄': {
+      title: 'サンゴ礁漁労と「貝の道」交易',
+      desc: 'サンゴ礁に囲まれた南島独自の土器文化と漁労が発展。ゴホウラなど大型の貝殻は「貝の道」を通じて九州・本州へ運ばれ、列島の装飾文化を支えました。'
+    }
+  };
+
+  function getMuraGroupRegion(mura) {
+    if (!mura || !mura.region) return 'その他';
+    const idx = mura.region.indexOf('（');
+    return idx !== -1 ? mura.region.slice(0, idx) : mura.region;
+  }
+
+  // 全国88遺跡データ
+  const FALLBACK_MURAS = [
+    // --- 北海道 (8) ---
+    { id: 'tokoro', name: '常呂川河口ムラ', region: '北海道（北見市）', nx: 0.86057, ny: 0.11324, appearSec: 120, endSec: 9999, landmark: 'shell_mound', desc: 'オホーツク海沿岸に数百の竪穴住居跡群が密集する北東の拠点ムラ。' },
+    { id: 'higashikushiro', name: '東釧路貝塚ムラ', region: '北海道（釧路市）', nx: 0.87671, ny: 0.16634, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '縄文海進期の古釧路湾を望む台地に築かれた道東最大の貝塚ムラ。' },
+    { id: 'kiusu', name: 'キウス周堤墓ムラ', region: '北海道（千歳市）', nx: 0.74838, ny: 0.17214, appearSec: 580, endSec: 9999, landmark: 'stone_circle', desc: '巨大なドーナツ状の土盛り墓群が並ぶ神聖なムラ。' },
+    { id: 'yukanboshi', name: 'ユカンボシムラ', region: '北海道（恵庭市）', nx: 0.74229, ny: 0.17119, appearSec: 150, endSec: 9999, landmark: 'pit_village', desc: '石狩低地帯の河川沿いでサケ漁と交易が栄えた内陸ムラ。' },
+    { id: 'shizukawa', name: '静川ムラ', region: '北海道（苫小牧市）', nx: 0.74929, ny: 0.18276, appearSec: 560, endSec: 9999, landmark: 'stone_circle', desc: '勇払原野の台地に環状土籬と水場遺構を構えた道央南部のムラ。' },
+    { id: 'kitakogane', name: '北黄金ムラ', region: '北海道（伊達市）', nx: 0.71029, ny: 0.19505, appearSec: 100, endSec: 9999, landmark: 'shell_mound', desc: '噴火湾を望む水場の祭祀場と貝塚が共生した祈りのムラ。' },
+    { id: 'irie', name: '入江・高砂ムラ', region: '北海道（洞爺湖町）', nx: 0.70324, ny: 0.18819, appearSec: 150, endSec: 9999, landmark: 'shell_mound', desc: '噴火湾の恵みを受け、装身具や抜歯風習が発達した海辺のムラ。' },
+    { id: 'kakinoshima', name: '垣ノ島ムラ', region: '北海道（函館市）', nx: 0.712, ny: 0.21771, appearSec: 80, endSec: 9999, landmark: 'pit_village', desc: '太平洋岸の段丘上に大規模な盛り土遺構とクジラ漁の文化を持つ北の拠点ムラ。' },
+
+    // --- 東北 (15) ---
+    { id: 'odai', name: '大平山元Iムラ', region: '東北（青森県外ヶ浜町）', nx: 0.69314, ny: 0.25876, appearSec: 0, endSec: 9999, landmark: 'pit_village', desc: '津軽海峡を望む約1万6500年前の原点となるムラ。' },
+    { id: 'sannai', name: '三内丸山ムラ', region: '東北（青森県青森市）', nx: 0.69986, ny: 0.2709, appearSec: 200, endSec: 620, landmark: 'pillar_tower', desc: '陸奥湾に面し、大型掘立柱建物とクリ林を誇った巨大集落。' },
+    { id: 'kamegaoka', name: '亀ヶ岡ムラ', region: '東北（青森県つがる市）', nx: 0.68295, ny: 0.26738, appearSec: 720, endSec: 9999, landmark: 'dogu_shrine', desc: '日本海側の十三湖・岩木川流域で遮光器土偶を生んだ祭祀の中心地。' },
+    { id: 'kamegaoka_late', name: '是川中居ムラ', region: '東北（青森県八戸市）', nx: 0.73752, ny: 0.28695, appearSec: 760, endSec: 9999, landmark: 'dogu_shrine', desc: '太平洋側の新井田川流域で美しい赤漆器を生み出した晩期ムラ。' },
+    { id: 'oyu', name: '大湯環状列石ムラ', region: '東北（秋田県鹿角市）', nx: 0.70495, ny: 0.29662, appearSec: 560, endSec: 9999, landmark: 'stone_circle', desc: '内陸盆地で日時計状組石を中心とする巨大ストーンサークルを築いたムラ。' },
+    { id: 'isedotai', name: '伊勢堂岱ムラ', region: '東北（秋田県北秋田市）', nx: 0.68295, ny: 0.29995, appearSec: 560, endSec: 9999, landmark: 'stone_circle', desc: '米代川流域の台地に4つの環状列石を配置した祖霊祭祀の聖地。' },
+    { id: 'goshono', name: '御所野ムラ', region: '東北（岩手県一戸町）', nx: 0.72886, ny: 0.3001, appearSec: 320, endSec: 9999, landmark: 'pit_village', desc: '馬淵川沿いの台地に土屋根の竪穴住居が並ぶ森の定住ムラ。' },
+    { id: 'misakiyama', name: '三崎山ムラ', region: '東北（山形県遊佐町）', nx: 0.66067, ny: 0.35152, appearSec: 180, endSec: 9999, landmark: 'jade_workshop', desc: '日本海と鳥海山の狭間で黒曜石や硬玉の交易ルートを担ったムラ。' },
+    { id: 'obora', name: '大洞貝塚ムラ', region: '東北（岩手県大船渡市）', nx: 0.74876, ny: 0.35419, appearSec: 760, endSec: 9999, landmark: 'shell_mound', desc: 'リアス式海岸の入り江で精巧な大洞式土器文化を生み出した晩期ムラ。' },
+    { id: 'nishinomae', name: '西ノ前ムラ', region: '東北（山形県舟形町）', nx: 0.68152, ny: 0.37214, appearSec: 340, endSec: 9999, landmark: 'dogu_shrine', desc: '最上川流域で八頭身の美しい「縄文の女神」土偶を祀ったムラ。' },
+    { id: 'kaitori', name: '貝鳥貝塚ムラ', region: '東北（岩手県一関市）', nx: 0.72514, ny: 0.36371, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '縄文海進で内陸まで入り込んだ古北上湾に面した淡水・汽水貝塚ムラ。' },
+    { id: 'satohama', name: '里浜ムラ', region: '東北（宮城県東松島市）', nx: 0.72211, ny: 0.38748, appearSec: 150, endSec: 9999, landmark: 'shell_mound', desc: '松島湾の島々に抱かれた列島最大級の貝塚ムラ。' },
+    { id: 'oshidashi', name: '押出ムラ', region: '東北（山形県高畠町）', nx: 0.67452, ny: 0.40514, appearSec: 680, endSec: 9999, landmark: 'dogu_shrine', desc: '置賜盆地の湿地帯で鮮やかな赤と黒の漆塗り土器が眠っていたムラ。' },
+    { id: 'miyahata', name: '宮畑ムラ', region: '東北（福島県福島市）', nx: 0.69057, ny: 0.41514, appearSec: 340, endSec: 9999, landmark: 'pillar_tower', desc: '福島盆地の阿武隈川沿いで巨大な掘立柱建物が立ち並んだムラ。' },
+    { id: 'terawaki', name: '寺脇貝塚ムラ', region: '東北（福島県いわき市）', nx: 0.71037, ny: 0.45401, appearSec: 180, endSec: 9999, landmark: 'shell_mound', desc: '太平洋の黒潮と親潮が交わる岬で外洋漁労が栄えた沿岸ムラ。' },
+
+    // --- 関東 (12) ---
+    { id: 'teranohigashi', name: '寺野東ムラ', region: '関東（栃木県小山市）', nx: 0.66105, ny: 0.48419, appearSec: 560, endSec: 9999, landmark: 'stone_circle', desc: '北関東の台地に巨大な環状盛土遺構と水場遺構を築いた祭祀ムラ。' },
+    { id: 'ogushi', name: '大串貝塚ムラ', region: '関東（茨城県水戸市）', nx: 0.6921, ny: 0.48448, appearSec: 160, endSec: 9999, landmark: 'shell_mound', desc: '太平洋と涸沼を望む巨人伝説「ダイダラボッチ」の舞台ムラ。' },
+    { id: 'kayano', name: '茅野ムラ', region: '関東（群馬県榛東村）', nx: 0.61771, ny: 0.47895, appearSec: 760, endSec: 9999, landmark: 'dogu_shrine', desc: '榛名山麓の扇状地で耳飾り工房が栄えた晩期の装身具ムラ。' },
+    { id: 'kurohama', name: '黒浜貝塚ムラ', region: '関東（埼玉県蓮田市）', nx: 0.65057, ny: 0.50086, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '奥東京湾の入り江に面し、繊維土器の標式となった海進期のムラ。' },
+    { id: 'mizuko', name: '水子貝塚ムラ', region: '関東（埼玉県富士見市）', nx: 0.64562, ny: 0.50724, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '縄文海進で奥深くまで入り込んだ奥東京湾のほとりの環状貝塚ムラ。' },
+    { id: 'okadaira', name: '陸平貝塚ムラ', region: '関東（茨城県美浦村）', nx: 0.6821, ny: 0.49943, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '香取海（古霞ヶ浦）の半島に築かれた日本考古学発祥地のひとつ。' },
+    { id: 'ubayama', name: '姥山貝塚ムラ', region: '関東（千葉県市川市）', nx: 0.66514, ny: 0.51257, appearSec: 560, endSec: 9999, landmark: 'shell_mound', desc: '東京湾最奥部の東岸台地に広がる大規模集落ムラ。' },
+    { id: 'inokashira', name: '井草・井の頭ムラ', region: '関東（東京都三鷹市）', nx: 0.64638, ny: 0.51433, appearSec: 0, endSec: 9999, landmark: 'pit_village', desc: '武蔵野台地の湧水池（井の頭池）のほとりに定住した草創期〜中期のムラ。' },
+    { id: 'kasori', name: '加曽利貝塚ムラ', region: '関東（千葉県千葉市）', nx: 0.67452, ny: 0.51795, appearSec: 180, endSec: 9999, landmark: 'shell_mound', desc: '東京湾東岸の台地に南北2つの馬蹄形貝塚が連結した日本最大級のムラ。' },
+    { id: 'omori', name: '大森貝塚ムラ', region: '関東（東京都品川区）', nx: 0.65381, ny: 0.51943, appearSec: 560, endSec: 9999, landmark: 'shell_mound', desc: '東京湾西岸の崖線に位置し、日本考古学の原点となった海辺のムラ。' },
+    { id: 'katsusaka', name: '勝坂ムラ', region: '関東（神奈川県相模原市）', nx: 0.63743, ny: 0.52324, appearSec: 320, endSec: 9999, landmark: 'flame_pottery', desc: '相模川中流の段丘上で立体的な顔面把手付き土器を生んだムラ。' },
+    { id: 'natsushima', name: '夏島貝塚ムラ', region: '関東（神奈川県横須賀市）', nx: 0.65, ny: 0.53233, appearSec: 80, endSec: 9999, landmark: 'shell_mound', desc: '三浦半島・東京湾口の島に築かれた最古級の海洋貝塚ムラ。' },
+
+    // --- 北陸 (10) ---
+    { id: 'motoyashiki', name: '元屋敷ムラ', region: '北陸（新潟県村上市）', nx: 0.644, ny: 0.39248, appearSec: 760, endSec: 9999, landmark: 'dogu_shrine', desc: '三面川流域の段丘上で美しい石製装身具や漆製品を育んだ北越後の晩期拠点ムラ。' },
+    { id: 'umataka', name: '馬高ムラ', region: '北陸（新潟県長岡市）', nx: 0.60848, ny: 0.43133, appearSec: 320, endSec: 9999, landmark: 'flame_pottery', desc: '信濃川中流域で燃え上がる炎の「火焔型土器」を生んだムラ。' },
+    { id: 'sasayama', name: '笹山ムラ', region: '北陸（新潟県十日町市）', nx: 0.60752, ny: 0.44467, appearSec: 320, endSec: 9999, landmark: 'flame_pottery', desc: '豪雪の魚沼盆地で国宝・火焔型土器が眠っていたムラ。' },
+    { id: 'nagatake', name: '長竹ムラ', region: '北陸（新潟県上越市）', nx: 0.58324, ny: 0.44848, appearSec: 320, endSec: 9999, landmark: 'jade_workshop', desc: '頸城平野の丘陵でヒスイ原石の加工と日本海交易を担ったムラ。' },
+    { id: 'sakai_a', name: '境Aムラ', region: '北陸（富山県朝日町）', nx: 0.55357, ny: 0.45352, appearSec: 320, endSec: 9999, landmark: 'jade_workshop', desc: 'ヒスイ海岸と北アルプスの麓で硬玉製大珠を作った工房ムラ。' },
+    { id: 'fudodo', name: '不動堂ムラ', region: '北陸（富山県朝日町）', nx: 0.55086, ny: 0.45514, appearSec: 340, endSec: 9999, landmark: 'pillar_tower', desc: '長大な大型竪穴住居が集まる黒部川扇状地の拠点ムラ。' },
+    { id: 'mawaki', name: '真脇ムラ', region: '北陸（石川県能登町）', nx: 0.53425, ny: 0.4364, appearSec: 120, endSec: 9999, landmark: 'pillar_tower', desc: '能登半島の富山湾側に面し、イルカ漁と巨大木柱列が栄えた海洋ムラ。' },
+    { id: 'chikamori', name: 'チカモリムラ', region: '北陸（石川県金沢市）', nx: 0.50533, ny: 0.47362, appearSec: 720, endSec: 9999, landmark: 'pillar_tower', desc: '日本海側の手取川扇状地に巨木のウッドサークルを築いたムラ。' },
+    { id: 'kusoogi', name: '糞置ムラ', region: '北陸（福井県福井市）', nx: 0.48867, ny: 0.49867, appearSec: 560, endSec: 9999, landmark: 'pit_village', desc: '越前平野の丘陵麓で北陸と近畿の土器文化が交差したムラ。' },
+    { id: 'torihama', name: '鳥浜貝塚ムラ', region: '北陸（福井県若狭町）', nx: 0.4719, ny: 0.52167, appearSec: 80, endSec: 9999, landmark: 'canoe_dock', desc: '若狭湾の入り江と三方五湖に面し、丸木舟や赤漆器が残る水辺のムラ。' },
+
+    // --- 中部 (6) ---
+    { id: 'togariishi', name: '尖石ムラ', region: '中部（長野県茅野市）', nx: 0.58257, ny: 0.49943, appearSec: 320, endSec: 9999, landmark: 'dogu_shrine', desc: '八ヶ岳山麓の高原で国宝「縄文のビーナス」を生んだ内陸のムラ。' },
+    { id: 'hoshigato', name: '星ヶ塔ムラ', region: '中部（長野県下諏訪町）', nx: 0.57752, ny: 0.49419, appearSec: 0, endSec: 9999, landmark: 'obsidian_mine', desc: '霧ヶ峰の黒曜石鉱山で大規模な採掘坑を掘った石器工房のムラ。' },
+    { id: 'donoue', name: '堂之上ムラ', region: '中部（岐阜県高山市）', nx: 0.53724, ny: 0.49705, appearSec: 240, endSec: 9999, landmark: 'pit_village', desc: '飛騨山脈の盆地でトチノキやクリの貯蔵穴群を築いた山岳ムラ。' },
+    { id: 'shakado', name: '釈迦堂ムラ', region: '中部（山梨県笛吹市）', nx: 0.6041, ny: 0.51648, appearSec: 320, endSec: 9999, landmark: 'dogu_shrine', desc: '甲府盆地を見下ろす扇状地で1,116点の土偶が祈られた祭祀ムラ。' },
+    { id: 'tonai', name: '藤内ムラ', region: '中部（長野県富士見町）', nx: 0.587, ny: 0.503, appearSec: 340, endSec: 9999, landmark: 'flame_pottery', desc: '蛇やカエルが躍動する藤内式土器や精巧な「水煙文土器」を生んだ山麓のムラ。' },
+    { id: 'kinsei', name: '金生ムラ', region: '中部（山梨県北杜市）', nx: 0.592, ny: 0.507, appearSec: 600, endSec: 9999, landmark: 'stone_circle', desc: '八ヶ岳南麓に築かれた日本最大級の配石遺構と中空土偶が出土した祭祀の聖地。' },
+
+    // --- 東海 (3) ---
+    { id: 'yasumiba', name: '休場ムラ', region: '東海（静岡県沼津市）', nx: 0.61248, ny: 0.5399, appearSec: 140, endSec: 9999, landmark: 'pit_village', desc: '愛鷹山麓から駿河湾を見下ろし、富士山麓の狩猟と黒曜石交易を支えたムラ。' },
+    { id: 'shijimizuka', name: '蜆塚ムラ', region: '東海（静岡県浜松市）', nx: 0.55724, ny: 0.56114, appearSec: 560, endSec: 9999, landmark: 'shell_mound', desc: '遠州灘と浜名湖の汽水域に面し、貝輪文化が栄えた沿岸ムラ。' },
+    { id: 'ikawazu', name: '伊川津ムラ', region: '東海（愛知県田原市）', nx: 0.5301, ny: 0.56467, appearSec: 760, endSec: 9999, landmark: 'shell_mound', desc: '渥美半島で抜歯風習と埋葬された縄文犬が見つかった晩期の大貝塚ムラ。' },
+
+    // --- 近畿 (5) ---
+    { id: 'awazu', name: '粟津湖底ムラ', region: '近畿（滋賀県大津市）', nx: 0.47124, ny: 0.548, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '琵琶湖の南岸に栄え、湖底に貝塚とトチノキ加工場を残した水郷ムラ。' },
+    { id: 'tenpaku', name: '天白ムラ', region: '近畿（三重県松阪市）', nx: 0.498, ny: 0.565, appearSec: 760, endSec: 9999, landmark: 'stone_circle', desc: '伊勢湾西岸の台地で大規模な配石遺構と祭祀場が営まれた晩期ムラ。' },
+    { id: 'makimuku_pre', name: '橿原ムラ', region: '近畿（奈良県橿原市）', nx: 0.4661, ny: 0.5721, appearSec: 760, endSec: 9999, landmark: 'dogu_shrine', desc: '奈良盆地で東北の亀ヶ岡式土器まで運び込まれた交易交差点ムラ。' },
+    { id: 'kozanji', name: '高山寺貝塚ムラ', region: '近畿（和歌山県田辺市）', nx: 0.44705, ny: 0.60829, appearSec: 100, endSec: 9999, landmark: 'shell_mound', desc: '紀伊半島南西岸の黒潮に洗われる入江で押型文土器を生んだムラ。' },
+    { id: 'otaesan', name: '大歳山ムラ', region: '近畿（兵庫県神戸市）', nx: 0.43053, ny: 0.5636, appearSec: 160, endSec: 9999, landmark: 'pit_village', desc: '明石海峡を望む台地で瀬戸内海と近畿を結んだ海辺のムラ。' },
+
+    // --- 中国 (7) ---
+    { id: 'megumi', name: '目久美ムラ', region: '中国（鳥取県米子市）', nx: 0.34962, ny: 0.52752, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '中海・弓ヶ浜の砂州とラグーンに面した山陰の低湿地ムラ。' },
+    { id: 'satakobu', name: '佐太講武貝塚ムラ', region: '中国（島根県松江市）', nx: 0.3339, ny: 0.52324, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '古宍道湾のほとりで日本海の漁労と丸木舟交易が栄えたムラ。' },
+    { id: 'kadota', name: '門田貝塚ムラ', region: '中国（岡山県瀬戸内市）', nx: 0.38533, ny: 0.56343, appearSec: 180, endSec: 9999, landmark: 'shell_mound', desc: '瀬戸内海の穏やかな多島海を丸木舟で行き交う海辺のムラ。' },
+    { id: 'taishakukyo', name: '帝釈峡馬渡ムラ', region: '中国（広島県庄原市）', nx: 0.344, ny: 0.55657, appearSec: 0, endSec: 9999, landmark: 'cave_shelter', desc: '中国山地の深い石灰岩渓谷の岩陰を住まいとした狩人のムラ。' },
+    { id: 'asanebana', name: '朝寝鼻貝塚ムラ', region: '中国（岡山県岡山市）', nx: 0.388, ny: 0.564, appearSec: 130, endSec: 9999, landmark: 'shell_mound', desc: '古児島湾に面した早期〜前期の貝塚。海進期の瀬戸内沿岸における貝採集の拠点。' },
+    { id: 'tsukumo', name: '津雲貝塚ムラ', region: '中国（岡山県笠岡市）', nx: 0.372, ny: 0.568, appearSec: 600, endSec: 9999, landmark: 'shell_mound', desc: '170体以上の埋葬人骨と貝輪・鹿角製装身具が出土した瀬戸内海屈指の大規模貝塚。' },
+    { id: 'nishikawatsu', name: '西川津ムラ', region: '中国（島根県松江市）', nx: 0.337, ny: 0.525, appearSec: 220, endSec: 9999, landmark: 'canoe_dock', desc: '古宍道湾の低湿地から多数の木製品や丸木舟関連遺物・ヒスイが出土した拠点。' },
+
+    // --- 四国 (5) ---
+    { id: 'kamikuroiwa', name: '上黒岩岩陰ムラ', region: '四国（愛媛県久万高原町）', nx: 0.33314, ny: 0.61486, appearSec: 0, endSec: 9999, landmark: 'cave_shelter', desc: '四国山地の渓谷の岩陰に女神の線刻礫を残した聖なるムラ。' },
+    { id: 'sukumo', name: '宿毛貝塚ムラ', region: '四国（高知県宿毛市）', nx: 0.31962, ny: 0.6461, appearSec: 560, endSec: 9999, landmark: 'shell_mound', desc: '豊後水道と黒潮がぶつかる四国南西端の海洋貝塚ムラ。' },
+    { id: 'hirajo', name: '平城貝塚ムラ', region: '四国（愛媛県愛南町）', nx: 0.312, ny: 0.634, appearSec: 240, endSec: 9999, landmark: 'shell_mound', desc: '宇和海のリアス海岸に位置し、九州系と瀬戸内系の土器が交わった西日本屈指の貝塚。' },
+    { id: 'itoku', name: '居徳ムラ', region: '四国（高知県土佐市）', nx: 0.352, ny: 0.625, appearSec: 600, endSec: 9999, landmark: 'pit_village', desc: '土佐湾沿岸の低湿地遺跡群。黒潮の海洋漁労と森林資源利用を伝える南四国の拠点。' },
+    { id: 'yano', name: '矢野ムラ', region: '四国（徳島県徳島市）', nx: 0.405, ny: 0.592, appearSec: 640, endSec: 9999, landmark: 'pit_village', desc: '吉野川下流域に広がる大規模集落。紀伊水道を越えて近畿と結ばれた東四国の要衝。' },
+
+    // --- 九州 (13) ---
+    { id: 'yamaga', name: '山鹿貝塚ムラ', region: '九州（福岡県芦屋町）', nx: 0.22229, ny: 0.60019, appearSec: 760, endSec: 9999, landmark: 'shell_mound', desc: '響灘に面した砂丘上で豪華な貝輪やサメ歯装身具を纏った人々のムラ。' },
+    { id: 'nabatake', name: '菜畑ムラ', region: '九州（佐賀県唐津市）', nx: 0.18838, ny: 0.62152, appearSec: 760, endSec: 9999, landmark: 'rice_dawn', desc: '玄界灘に面し、大陸から最初の水田稲作が伝わった歴史の転換点ムラ。' },
+    { id: 'satotabaru', name: '里田原ムラ', region: '九州（長崎県平戸市）', nx: 0.17086, ny: 0.62657, appearSec: 600, endSec: 9999, landmark: 'pit_village', desc: '北松浦半島の低湿地で木製農具や石器が豊富に残った西海のムラ。' },
+    { id: 'higashimyo', name: '東名ムラ', region: '九州（佐賀県佐賀市）', nx: 0.20676, ny: 0.6279, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '有明海の最奥部で日本最古級の編み籠が奇跡的に残った湿地ムラ。' },
+    { id: 'sozudai', name: '早水台ムラ', region: '九州（大分県日出町）', nx: 0.2639, ny: 0.62514, appearSec: 0, endSec: 9999, landmark: 'pit_village', desc: '別府湾を見下ろす台地で旧石器から縄文への移行期を伝える東九州のムラ。' },
+    { id: 'oishi', name: '大石ムラ', region: '九州（大分県豊後大野市）', nx: 0.25819, ny: 0.64229, appearSec: 720, endSec: 9999, landmark: 'pit_village', desc: '阿蘇山東麓の台地で広大な環状集落と打製石斧工房を営んだ晩期ムラ。' },
+    { id: 'sobata', name: '曽畑貝塚ムラ', region: '九州（熊本県宇土市）', nx: 0.22057, ny: 0.6579, appearSec: 200, endSec: 9999, landmark: 'shell_mound', desc: '有明海と八代海に突き出す宇土半島の付け根にある海洋交易ムラ。' },
+    { id: 'motonobaru', name: '本野原ムラ', region: '九州（宮崎県宮崎市）', nx: 0.25629, ny: 0.69848, appearSec: 80, endSec: 460, landmark: 'pit_village', desc: '日向灘を望む台地に国内最大級の環状集落を築いた南九州の拠点ムラ。' },
+    { id: 'ueno', name: '上野原ムラ', region: '九州（鹿児島県霧島市）', nx: 0.228, ny: 0.70448, appearSec: 70, endSec: 460, landmark: 'pit_village', desc: '錦江湾（鹿児島湾）を見下ろす台地に栄えた南九州最古級の定住ムラ。' },
+    { id: 'ibusuki', name: '指宿橋牟礼川ムラ', region: '九州（鹿児島県指宿市）', nx: 0.22105, ny: 0.72705, appearSec: 120, endSec: 460, landmark: 'pit_village', desc: '薩摩半島南端の海辺に位置し、火山灰層が歴史を証明した南端ムラ。' },
+    { id: 'yokomine', name: '横峯ムラ', region: '九州（鹿児島県南種子町）', nx: 0.23438, ny: 0.76467, appearSec: 40, endSec: 460, landmark: 'pit_village', desc: '種子島の丘陵で日本最古級の煙道付き炉穴（燻製調理施設）を営んだムラ。' },
+    { id: 'omonawa', name: '面縄貝塚ムラ', region: '九州（鹿児島県伊仙町）', nx: 0.1401, ny: 0.89657, appearSec: 260, endSec: 9999, landmark: 'shell_mound', desc: '徳之島のサンゴ礁海岸で南島特有の貝札やゴホウラ貝交易を担ったムラ。' },
+    { id: 'senpukuji_kyushu', name: '泉福寺洞窟ムラ', region: '九州（長崎県佐世保市）', nx: 0.173, ny: 0.638, appearSec: 0, endSec: 9999, landmark: 'cave_shelter', desc: '豆粒文土器・隆起線文土器など草創期土器の変遷が解明された洞窟遺跡。' },
+
+    // --- 沖縄 (4) ---
+    { id: 'murokawa', name: '室川貝塚ムラ', region: '沖縄（沖縄市）', nx: 0.08581, ny: 0.9599, appearSec: 180, endSec: 9999, landmark: 'shell_mound', desc: '沖縄本島中部の台地で南島独自の土器文化とサンゴ礁漁労を育んだムラ。' },
+    { id: 'noguni', name: '野国貝塚ムラ', region: '沖縄（嘉手納町）', nx: 0.08314, ny: 0.95924, appearSec: 220, endSec: 9999, landmark: 'shell_mound', desc: '東シナ海のサンゴ礁海岸で貝交易を支えた南島のムラ。' },
+    { id: 'iha_okinawa', name: '伊波貝塚ムラ', region: '沖縄（うるま市）', nx: 0.088, ny: 0.957, appearSec: 220, endSec: 9999, landmark: 'shell_mound', desc: '沖縄貝塚時代前期を代表する伊波式土器の標式遺跡。サンゴ礁の恵みに支えられた集落。' },
+    { id: 'usahama_okinawa', name: '宇佐浜ムラ', region: '沖縄（国頭村）', nx: 0.095, ny: 0.945, appearSec: 300, endSec: 9999, landmark: 'shell_mound', desc: '沖縄本島北部の海岸に位置し、九州〜南島を結ぶ「貝の道」の要衝。' }
+  ];
+
+  const MURAS = (typeof window !== 'undefined' && Array.isArray(window.JOMON_MURAS) && window.JOMON_MURAS.length > 0)
+    ? window.JOMON_MURAS
+    : FALLBACK_MURAS;
+
+  const DOGU_DEFS = [
+    { id: 'boar', name: 'イノシシ土偶', sprite: 'dogu_boar', bossSprite: 'boss_boar', bossName: '荒ぶる牙の霊獣', spawnAt: 140, cd: 6.5, desc: '巨大な霊獣イノシシを召喚し敵陣を貫通突撃！' },
+    { id: 'heart', name: 'ハート形土偶', sprite: 'dogu_heart', bossSprite: 'boss_heart', bossName: '母なる大地の精霊', spawnAt: 300, cd: 8.5, desc: '生命の波動でHP・毒を回復し周囲のアイテムを吸引！' },
+    { id: 'shell', name: '貝輪の土偶', sprite: 'dogu_shell', bossSprite: 'boss_shell', bossName: '荒海を統べる潮霊', spawnAt: 480, cd: 5.5, desc: '全方位へ潮騒の衝撃波を放ち敵を吹き飛ばす！' },
+    { id: 'flame', name: '火焔土器の霊', sprite: 'dogu_flame', bossSprite: 'boss_flame', bossName: '焦熱を纏う焔霊', spawnAt: 660, cd: 5.8, desc: '周囲を焼き払う紅蓮の炎の輪を展開！' },
+    { id: 'shakoki', name: '遮光器土偶', sprite: 'dogu_shakoki', bossSprite: 'boss_shakoki', bossName: '時空を超える星辰霊', spawnAt: 840, cd: 4.8, desc: '複数の敵に神秘の星辰レーザーを同時照射！' }
+  ];
+
+  const CHARMS = [
+    { id: 'boar_tusk', name: 'イノシシの牙飾り', cost: 20, desc: '全攻撃力 +20%（黒曜石の槍・磨製石斧の超進化条件）' },
+    { id: 'amber_magatama', name: '琥珀の勾玉', cost: 25, desc: 'アイテム吸引範囲 +50%（鹿角の弓・投石紐の超進化条件）' },
+    { id: 'dogu_fragment', name: '土偶の欠片', cost: 30, desc: '最大HP+40 ＆ 被ダメージ20%軽減（火焔土器の超進化条件）' },
+    { id: 'jomon_rope', name: '精霊の縄文紐', cost: 20, desc: '移動速度 +18%（祭祀の石剣・縄文犬の超進化条件）' }
+  ];
+
+  const UPGRADE_POOL = [
+    { id: 'spear', category: 'weapon', name: '黒曜石の槍', max: 5, desc: '進行方向へ鋭く突きを放つ近接槍（LvUPで槍が巨大化しリーチ増）' },
+    { id: 'sword', category: 'weapon', name: '祭祀の石剣', max: 5, desc: '進行方向を扇状に薙ぎ払う近接武器（LvUPで薙ぎ払い範囲拡大）' },
+    { id: 'axe', category: 'weapon', name: '磨製石斧', max: 5, desc: '放物線を描いて頭上から落下・貫通する石斧（LvUPで本数増）' },
+    { id: 'sling', category: 'weapon', name: '投石紐（スリング）', max: 5, desc: '最寄りの敵へ高速の丸石を連射し強くノックバックさせる' },
+    { id: 'doki', category: 'weapon', name: '回転する縄文土器', max: 5, desc: '周囲を周回する土器が接触した敵を薙ぎ払う' },
+    { id: 'bow', category: 'weapon', name: '鹿角の弓', max: 5, desc: '敵を貫通する長射程の矢を放つ' },
+    { id: 'dog', category: 'weapon', name: '相棒の縄文犬', max: 5, desc: '忠実な猟犬が自律で敵に噛みつき続ける（Lv3で2匹・Lv5で3匹！）' },
+    { id: 'canoe_gear', category: 'gear', name: '携帯丸木船', max: 5, desc: '水辺で自動乗船できる携帯舟（時間切れ後は陸地で再使用可・LvUPで航行時間増）' },
+    { id: 'boots', category: 'gear', name: '編布の履物（靴）', max: 5, desc: '足運びが軽くなり移動速度がアップ（Lvごとに +8%）' },
+    { id: 'mask', category: 'gear', name: '縄文の土面', max: 5, desc: '精霊の呼び声でアイテム吸引（マグネット）範囲が拡大（Lvごとに +25%）' },
+    { id: 'armor', category: 'gear', name: '獣皮の胸当て', max: 5, desc: '敵や毒からの被ダメージを軽減する防具（最大60%軽減）' },
+    { id: 'acorn', category: 'gear', name: 'ドングリ団子', max: 5, desc: '最大HP+20・HP全回復・毒解除（LvUPで最大HPを段階強化）' }
+  ];
+
+  const EVOLUTIONS = [
+    { id: 'evo_spear', weapon: 'spear', charm: 'boar_tusk', name: '★超進化：神槍・黒曜雷光', desc: '巨大雷光槍の高速突き＋前方貫通雷撃波！（精霊特効）' },
+    { id: 'evo_sword', weapon: 'sword', charm: 'jomon_rope', name: '★超進化：天叢雲・神楽剣', desc: '全方位360度の高速神楽薙ぎ払い＋四方真空斬撃波！（精霊特効）' },
+    { id: 'evo_axe', weapon: 'axe', charm: 'boar_tusk', name: '★超進化：轟雷・大石斧嵐', desc: '4連の巨大雷石斧を高頻度投擲し広範囲を粉砕！（精霊特効）' },
+    { id: 'evo_sling', weapon: 'sling', charm: 'amber_magatama', name: '★超進化：流星・翡翠弾幕', desc: '5発の翡翠弾を高速扇状連射し敵群を吹き飛ばす！（精霊特効）' },
+    { id: 'evo_bow', weapon: 'bow', charm: 'amber_magatama', name: '★超進化：星辰の連弩弓', desc: '敵を自動追尾する3連の聖矢を放つ！（精霊特効）' },
+    { id: 'evo_doki', weapon: 'doki', charm: 'dogu_fragment', name: '★超進化：大噴火・火焔結界', desc: '6基の火焔土器が超高速回転し近づく敵を焼却！（精霊特効）' },
+    { id: 'evo_dog', weapon: 'dog', charm: 'jomon_rope', name: '★超進化：神狼・白銀の群れ', desc: '4匹の白銀神狼が超高速で敵陣を駆け巡り噛み砕く！（精霊特効）' }
+  ];
+
+  const defaultSave = {
+    shells: 0, totalDeposited: 0,
+    discoveredMuras: ['odai'],
+    conqueredRegions: [],
+    doguLevels: {}, equippedDogu: null,
+    upgrades: { atk: 0, hp: 0, spd: 0, mag: 0 },
+    rerollLv: 0, banishLv: 0, reviveLv: 0,
+    clearedOnce: false
+  };
+
+  let saveData = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
+  if (!saveData.discoveredMuras || !saveData.discoveredMuras.length) saveData.discoveredMuras = ['odai'];
+  if (!Array.isArray(saveData.conqueredRegions)) saveData.conqueredRegions = [];
+  if (!saveData.doguLevels) saveData.doguLevels = {};
+  if (!saveData.upgrades) saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
+  if (typeof saveData.rerollLv !== 'number') saveData.rerollLv = 0;
+  if (typeof saveData.banishLv !== 'number') saveData.banishLv = 0;
+  if (typeof saveData.reviveLv !== 'number') saveData.reviveLv = 0;
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+  }
+
+  function resetAllSaveData() {
+    saveData.shells = 0;
+    saveData.totalDeposited = 0;
+    saveData.discoveredMuras = ['odai'];
+    saveData.conqueredRegions = [];
+    saveData.doguLevels = {};
+    saveData.equippedDogu = null;
+    saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
+    saveData.rerollLv = 0;
+    saveData.banishLv = 0;
+    saveData.reviveLv = 0;
+    saveData.clearedOnce = false;
+    save();
+  }
+
+  function getElevation(nx, ny) {
+    if (typeof window !== 'undefined' && typeof window.getRealJapanElevation === 'function') {
+      return window.getRealJapanElevation(nx, ny);
+    }
+    return 0.20;
+  }
+
+  function getSeaLevel(sec) {
+    if (sec < 100) return 0.145;
+    if (sec < 200) return 0.145 + ((sec - 100) / 100) * 0.042;
+    if (sec < 440) return 0.187;
+    if (sec < 680) return 0.187 - ((sec - 440) / 240) * 0.022;
+    if (sec < 840) return 0.165 - ((sec - 680) / 160) * 0.010;
+    return 0.155 - ((sec - 840) / 160) * 0.008;
+  }
+
+  function getGimmickAtCell(gx, gy, sec) {
+    let h = Math.imul(gx, 374761393) ^ Math.imul(gy, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    const r = ((h >>> 0) % 10000) / 10000;
+    const rSub = (((h >>> 16) ^ Math.imul(gx + gy, 2246822519)) >>> 0) % 10000 / 10000;
+
+    const wx = (gx + 0.25 + ((h >>> 4) % 50) / 100) * GIMMICK_CELL;
+    const wy = (gy + 0.25 + ((h >>> 10) % 50) / 100) * GIMMICK_CELL;
+    if (wx < 500 || wx > WORLD_SIZE - 500 || wy < 500 || wy > WORLD_SIZE - 500) return null;
+
+    const elev = getElevation(wx / WORLD_SIZE, wy / WORLD_SIZE);
+    const sea = getSeaLevel(sec);
+
+    if (elev >= sea - 0.035 && elev < sea + 0.055 && rSub < 0.65) {
+      return { type: 'canoe', wx, wy, key: `${gx}_${gy}` };
+    }
+
+    if (r > 0.11) return null;
+
+    if (elev >= 0.42 && elev < 0.65 && rSub < 0.25) {
+      return { type: 'obsidian', wx, wy, key: `${gx}_${gy}` };
+    }
+    if (elev >= 0.28 && elev < 0.46 && rSub < 0.55) {
+      return { type: 'chestnut', wx, wy, key: `${gx}_${gy}` };
+    }
+    if (elev >= sea + 0.015 && elev < 0.44) {
+      return { type: 'pot', wx, wy, key: `${gx}_${gy}` };
+    }
+    return null;
+  }
+
+  function getMuraState(mura, sec) {
+    const startSec = Math.max(0, (mura.appearSec || 0) - 50);
+    if (startSec > 0 && sec >= startSec - 120 && sec < startSec) return 'omen';
+    if (sec < startSec) return 'hidden';
+    if (mura.endSec && sec >= mura.endSec + 50) return 'ruin';
+    return 'active';
+  }
+
+  function isMuraActive(mura, sec) {
+    return getMuraState(mura, sec) === 'active';
+  }
+
+  return {
+    WORLD_SIZE,
+    GIMMICK_CELL,
+    ERA_LIMIT_SEC,
+    STORAGE_KEY,
+    REGION_LORE,
+    getMuraGroupRegion,
+    MURAS,
+    DOGU_DEFS,
+    CHARMS,
+    UPGRADE_POOL,
+    EVOLUTIONS,
+    saveData,
+    save,
+    resetAllSaveData,
+    getElevation,
+    getSeaLevel,
+    getGimmickAtCell,
+    getMuraState,
+    isMuraActive
+  };
+})();
