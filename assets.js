@@ -375,61 +375,7 @@ window.JomonAssets = (() => {
       return;
     }
 
-    if (type === 'prologue') {
-      // 夜明けの空と地平線の光
-      const g = x.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#0f172a');
-      g.addColorStop(0.45, '#7c2d12');
-      g.addColorStop(0.78, '#f59e0b');
-      g.addColorStop(1, '#1c1917');
-      x.fillStyle = g;
-      x.fillRect(0, 0, W, H);
-
-      // 地平線から差し込む朝日の光筋
-      x.save();
-      const rayGrad = x.createRadialGradient(W * 0.5, H * 0.68, 8, W * 0.5, H * 0.68, W * 0.65);
-      rayGrad.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
-      rayGrad.addColorStop(0.4, 'rgba(251, 146, 60, 0.22)');
-      rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      x.fillStyle = rayGrad;
-      x.fillRect(0, 0, W, H);
-
-      for (let r = -3; r <= 3; r++) {
-        x.fillStyle = 'rgba(254, 240, 138, 0.07)';
-        x.beginPath();
-        x.moveTo(W * 0.5, H * 0.68);
-        x.lineTo(W * 0.5 + r * 52 - 18, 0);
-        x.lineTo(W * 0.5 + r * 52 + 18, 0);
-        x.closePath();
-        x.fill();
-      }
-      x.restore();
-
-      // 遠景の山並み
-      x.fillStyle = '#292524';
-      x.beginPath();
-      x.moveTo(0, H * 0.72);
-      x.lineTo(W * 0.22, H * 0.45);
-      x.lineTo(W * 0.46, H * 0.64);
-      x.lineTo(W * 0.72, H * 0.41);
-      x.lineTo(W, H * 0.63);
-      x.lineTo(W, H); x.lineTo(0, H);
-      x.closePath(); x.fill();
-
-      // 手前の大地と焚き火
-      x.fillStyle = '#141210';
-      x.fillRect(0, H * 0.74, W, H * 0.26);
-
-      drawEntity(x, 'fire', W * 0.5, H * 0.74, 46, { shadow: false });
-      drawEntity(x, 'boy', W * 0.34, H * 0.73, 98, { shadow: true });
-      drawEntity(x, 'girl', W * 0.66, H * 0.73, 98, { flip: true, shadow: true });
-    } else {
-      const g = x.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#0284c7'); g.addColorStop(0.5, '#fde047'); g.addColorStop(1, '#ca8a04');
-      x.fillStyle = g; x.fillRect(0, 0, W, H);
-      drawEntity(x, 'boy', W * 0.43, H * 0.65, 125);
-      drawEntity(x, 'girl', W * 0.57, H * 0.65, 125, { flip: true });
-    }
+    x.clearRect(0, 0, W, H);
   }
 
   return {
