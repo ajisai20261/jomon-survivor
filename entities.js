@@ -67,7 +67,7 @@ window.JomonEntities = (() => {
     const elev = getElevation(ex / WORLD_SIZE, ey / WORLD_SIZE);
     const inWater = elev < sea;
 
-    if (inWater && !forcedSprite && Math.random() < 0.045) {
+    if (sec >= 200 && inWater && !forcedSprite && Math.random() < 0.045) {
       const wAng = Math.atan2(p.y - ey, p.x - ex) + (Math.random() - 0.5) * 0.5;
       state.enemies.push({
         x: ex, y: ey,
@@ -89,20 +89,28 @@ window.JomonEntities = (() => {
       t = ENEMY_TYPES.find(item => item.sprite === forcedSprite) || DEER_TYPE;
     } else if (inWater) {
       if (Math.random() < 0.24) t = DOLPHIN_TYPE;
-      else t = MARINE_ENEMY_TYPES[Math.floor(Math.random() * MARINE_ENEMY_TYPES.length)];
+      else {
+        const marinePool = sec < 100
+          ? MARINE_ENEMY_TYPES.filter(item => item.sprite !== 'orca' && item.sprite !== 'sea_lion')
+          : MARINE_ENEMY_TYPES;
+        t = marinePool[Math.floor(Math.random() * marinePool.length)];
+      }
     } else {
       if (Math.random() < 0.22) {
         t = DEER_TYPE;
       } else {
-        const pool = isLate ? LATE_ENEMY_TYPES : ENEMY_TYPES;
+        const basePool = isLate ? LATE_ENEMY_TYPES : ENEMY_TYPES;
+        const pool = sec < 100
+          ? basePool.filter(item => item.sprite !== 'bear' && item.sprite !== 'brown_bear')
+          : basePool;
         t = pool[Math.floor(Math.random() * pool.length)];
       }
     }
 
     const isDeerLike = !!t.isDeer;
     const isStampeding = isDeerLike && (sec >= 440 || state.enemies.length >= 34);
-    const eliteChance = isDeerLike ? 0 : Math.min(0.28, 0.05 + sec / 3200);
-    const isElite = !isDeerLike && Math.random() < eliteChance;
+    const eliteChance = (isDeerLike || sec < 200) ? 0 : Math.min(0.28, 0.05 + sec / 3200);
+    const isElite = !isDeerLike && sec >= 200 && Math.random() < eliteChance;
 
     const isSuperRedBear = isElite && t.sprite === 'bear' && sec >= 360 && Math.random() < 0.35;
     const isWhiteOrca = isElite && t.sprite === 'orca' && Math.random() < 0.35;
