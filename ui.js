@@ -1,5 +1,5 @@
 // =========================================================================
-// ui.js : 画面UI・装備HUDスロット・図鑑・祭壇・ミニマップ・カットイン操作
+// ui.js : 画面UI・起動プロローグ・装備HUDスロット・図鑑・祭壇・ミニマップ
 // =========================================================================
 window.JomonUI = (() => {
   const {
@@ -8,7 +8,7 @@ window.JomonUI = (() => {
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
   } = window.JomonData;
   const Audio = window.JomonAudio;
-  const { ASSETS, drawEntity } = window.JomonAssets;
+  const { ASSETS, drawEntity, renderStoryIllustration } = window.JomonAssets;
 
   // 草創期（0秒出現）の旅立ち拠点候補（6ヶ所）
   const REGIONAL_HUB_IDS = [
@@ -254,6 +254,30 @@ window.JomonUI = (() => {
     refreshSpawnMuraSelect();
     refreshTitleDoguSelect();
     refreshPreviewIcons();
+  }
+
+  function renderOpening() {
+    const modal = document.getElementById('openingScreen');
+    const storyEl = document.getElementById('openingStoryText');
+    const btn = document.getElementById('startJourneyBtn');
+    if (!modal || !storyEl || !btn) return;
+
+    renderStoryIllustration('openingVisualCanvas', 'prologue');
+    storyEl.textContent =
+      `氷河の終わりとともに、列島の森と海が目を覚ます──。\n` +
+      `石器と祈りを携え、1万年の時と自然の荒波を越える旅が今、幕を開ける。`;
+
+    btn.onclick = () => {
+      Audio.init();
+      Audio.seMuraFound();
+      modal.classList.add('hidden');
+      clearKbChoices();
+      document.getElementById('titleScreen').classList.remove('hidden');
+      renderTitle();
+    };
+
+    modal.classList.remove('hidden');
+    registerKbChoices([btn]);
   }
 
   function renderShop() {
@@ -541,9 +565,6 @@ window.JomonUI = (() => {
   }
 
   function initUI(onStartGame, onTogglePause) {
-    const titleMuteBtn = document.getElementById('titleMuteBtn');
-    if (titleMuteBtn) titleMuteBtn.onclick = () => Audio.toggleMute();
-
     document.getElementById('charBoyCard').onclick = () => { Audio.init(); selectChar('boy'); };
     document.getElementById('charGirlCard').onclick = () => { Audio.init(); selectChar('girl'); };
     document.getElementById('startBtn').onclick = () => { Audio.init(); lastEquipSig = ''; onStartGame(); };
@@ -642,6 +663,7 @@ window.JomonUI = (() => {
     window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
     Audio.setMode('title');
+    renderOpening();
     renderTitle();
   }
 
@@ -661,6 +683,7 @@ window.JomonUI = (() => {
     openRegionConquestModal,
     refreshPreviewIcons,
     renderTitle,
+    renderOpening,
     renderMuraBook,
     updateHud,
     initUI
