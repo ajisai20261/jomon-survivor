@@ -260,7 +260,7 @@
       rush180Done: false, rush420Done: false,
       rush600Done: false, rush780Done: false, rush920Done: false,
       akahoyaRedBearSpawned: false,
-      miniRushTimer: 120,
+      miniRushTimer: 30,
       rerollsLeft: saveData.rerollLv || 0,
       banishesLeft: saveData.banishLv || 0,
       banishedIds: new Set(),
@@ -677,7 +677,20 @@
         for (let i = 0; i < spawnCnt; i++) spawnEnemy(state, W, H, diff, isLate);
       }
 
-      if (sec >= 110 && sec >= state.miniRushTimer && !state.activeBoss && roomLeft > 4) {
+      if (sec < 100 && sec >= state.miniRushTimer && !state.activeBoss && roomLeft > 0) {
+        state.miniRushTimer = sec + 30;
+        const cnt = Math.min(4, roomLeft);
+        const baseAng = Math.random() * Math.PI * 2;
+        const sp = Math.random() < 0.5 ? 'boar' : 'wolf';
+        UI.showBanner(
+          sp === 'boar' ? '【小群襲来】イノシシの小群が近づいてきた！' : '【小群襲来】オオカミの小群が現れた！',
+          2600
+        );
+        for (let i = 0; i < cnt; i++) {
+          const a = baseAng + (i - (cnt - 1) / 2) * 0.22;
+          spawnEnemy(state, W, H, diff, isLate, a, sp);
+        }
+      } else if (sec >= 110 && sec >= state.miniRushTimer && !state.activeBoss && roomLeft > 4) {
         state.miniRushTimer = sec + 42 + Math.random() * 14;
         const baseAng = Math.random() * Math.PI * 2;
         const roll = Math.random();
@@ -862,8 +875,16 @@
           });
         }
       } else if (e.isWhale) {
-        e.x += Math.cos(e.swimAng) * e.spd * dt;
-        e.y += Math.sin(e.swimAng) * e.spd * dt;
+        const stepX = Math.cos(e.swimAng) * e.spd * dt;
+        const stepY = Math.sin(e.swimAng) * e.spd * dt;
+        const nxW = e.x + stepX;
+        const nyW = e.y + stepY;
+        if (getElevation(nxW / WORLD_SIZE, nyW / WORLD_SIZE) >= sea - 0.012) {
+          e.swimAng += Math.PI * 0.65;
+        } else {
+          e.x = nxW;
+          e.y = nyW;
+        }
         e.facingLeft = Math.cos(e.swimAng) < 0;
       } else if (e.isDeer) {
         if (e.isStampeding || herdSurge) {

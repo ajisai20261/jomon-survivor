@@ -94,21 +94,35 @@ window.JomonEntities = (() => {
     const isTohokuOrNorth = ny <= 0.46 && nx >= 0.64;
     const isOkinawaAmami = nx <= 0.18 && ny >= 0.80;
 
-    if (sec >= 200 && inWater && !forcedSprite && Math.random() < 0.045) {
-      const wAng = Math.atan2(p.y - ey, p.x - ex) + (Math.random() - 0.5) * 0.5;
-      state.enemies.push({
-        x: ex, y: ey,
-        hp: WHALE_TYPE.hp * (1 + sec / 900),
-        maxHp: WHALE_TYPE.hp * (1 + sec / 900),
-        spd: WHALE_TYPE.spd, r: WHALE_TYPE.r, sprite: WHALE_TYPE.sprite, size: WHALE_TYPE.size,
-        xpVal: WHALE_TYPE.xp, shellChance: 1.0,
-        kbResist: WHALE_TYPE.kb, kbX: 0, kbY: 0, hitStun: 0,
-        aiSeed: Math.random() * 100,
-        isBoss: false, isElite: true, isWhale: true, isMarine: true,
-        swimAng: wAng, escapeTimer: 16.0,
-        facingLeft: Math.cos(wAng) < 0, flashTimer: 0
-      });
-      return;
+    if (sec >= 200 && inWater && forcedAngle === null && !forcedSprite && elev < sea - 0.022 && Math.random() < 0.035) {
+      const wDist = Math.max(W, H) * 0.68 + 140 + Math.random() * 140;
+      const wx = Math.max(400, Math.min(WORLD_SIZE - 400, p.x + Math.cos(ang) * wDist));
+      const wy = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + Math.sin(ang) * wDist));
+      if (getElevation(wx / WORLD_SIZE, wy / WORLD_SIZE) < sea - 0.022) {
+        let wAng = ang + Math.PI * 0.5 + (Math.random() - 0.5) * 0.6;
+        for (let k = 0; k < 6; k++) {
+          const cand = wAng + (Math.PI / 3) * k;
+          const ax = Math.max(400, Math.min(WORLD_SIZE - 400, wx + Math.cos(cand) * 240));
+          const ay = Math.max(400, Math.min(WORLD_SIZE - 400, wy + Math.sin(cand) * 240));
+          if (getElevation(ax / WORLD_SIZE, ay / WORLD_SIZE) < sea - 0.015) {
+            wAng = cand;
+            break;
+          }
+        }
+        state.enemies.push({
+          x: wx, y: wy,
+          hp: WHALE_TYPE.hp * (1 + sec / 900),
+          maxHp: WHALE_TYPE.hp * (1 + sec / 900),
+          spd: WHALE_TYPE.spd, r: WHALE_TYPE.r, sprite: WHALE_TYPE.sprite, size: WHALE_TYPE.size,
+          xpVal: WHALE_TYPE.xp, shellChance: 1.0,
+          kbResist: WHALE_TYPE.kb, kbX: 0, kbY: 0, hitStun: 0,
+          aiSeed: Math.random() * 100,
+          isBoss: false, isElite: true, isWhale: true, isMarine: true,
+          swimAng: wAng, escapeTimer: 18.0,
+          facingLeft: Math.cos(wAng) < 0, flashTimer: 0
+        });
+        return;
+      }
     }
 
     // 鬼界アカホヤ噴火期（440〜520秒）は混乱による他集落の襲撃者が混ざる
@@ -177,7 +191,7 @@ window.JomonEntities = (() => {
 
     const isDeerLike = !!t.isDeer;
     const isStampeding = isDeerLike && (sec >= 440 || state.enemies.length >= 34);
-    const eliteChance = (isDeerLike || sec < 200) ? 0 : Math.min(0.28, 0.05 + sec / 3200);
+    const eliteChance = (isDeerLike || sec < 200) ? 0 : Math.min(0.11, 0.025 + (sec - 200) / 9000);
     const isElite = !isDeerLike && sec >= 200 && Math.random() < eliteChance;
 
     const isBearSprite = t.sprite === 'bear' || t.sprite === 'brown_bear';
