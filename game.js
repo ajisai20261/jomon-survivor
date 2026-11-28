@@ -232,7 +232,7 @@
         dogu: eqDef ? { ...eqDef, lv: eqLv, timer: 1.5 } : null
       },
       enemies: [], dyingEnemies: [], projectiles: [], enemyProjectiles: [], pickups: [], effects: [],
-      spawnTimer: 0.6, bossIndex: 0, activeBoss: null
+      spawnTimer: 0.8, bossIndex: 0, activeBoss: null
     };
 
     document.getElementById('hudDoguSwitchBtn').onclick = () => openDoguSwitchModal(false);
@@ -645,7 +645,7 @@
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
       const diff = 1.15 + sec / 155;
-      let interval = 1.15, batchCount = 2, maxCap = 24;
+      let interval = 1.35, batchCount = 1, maxCap = 16;
       if (sec >= 840) {
         interval = 0.25; batchCount = 7; maxCap = 145;
       } else if (sec >= 680) {
@@ -657,7 +657,7 @@
       } else if (sec >= 200) {
         interval = 0.54; batchCount = 4; maxCap = 64;
       } else if (sec >= 100) {
-        interval = 0.78; batchCount = 3; maxCap = 42;
+        interval = 0.85; batchCount = 2; maxCap = 34;
       }
       state.spawnTimer = interval;
       let combatEnemyCount = 0;
