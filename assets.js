@@ -225,6 +225,7 @@ window.JomonAssets = (() => {
     akyu: 'earth_ring', umenoki: 'earth_ring', kinsei: 'earth_ring',
     taishakukyo: 'rock_shelter', kamikuroiwa: 'rock_shelter', odai: 'rock_shelter',
     senpukuji_kyushu: 'rock_shelter', jaoudo: 'rock_shelter', hinata: 'rock_shelter',
+    oyaji: 'rock_shelter', kugou: 'rock_shelter', fudogaiwaya: 'rock_shelter',
     isedotai: 'shrine', tenpaku: 'shrine', shakado: 'shrine', nishinomae: 'shrine',
     kitakogane: 'shrine', kayano: 'shrine',
     tanabatake: 'shrine', tenpaku_tokai: 'shrine', oishi_kyushu: 'shrine', usahama_okinawa: 'shrine',

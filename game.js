@@ -95,11 +95,33 @@
   }
 
   function isAnyModalOpen() {
-    const ids = ['openingScreen', 'levelUpScreen', 'discoveryScreen', 'regionConquestScreen', 'resultScreen'];
+    const ids = ['openingScreen', 'levelUpScreen', 'discoveryScreen', 'regionConquestScreen', 'bigMapScreen', 'resultScreen'];
     return ids.some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
+  }
+
+  function openBigMapModal() {
+    if (!state || state.paused || isAnyModalOpen()) return;
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    UI.renderBigMinimap(state);
+    const modal = document.getElementById('bigMapScreen');
+    const closeBtn = document.getElementById('closeBigMapBtn');
+    const closeMap = () => {
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      if (state && !isUserPaused) {
+        state.paused = false;
+        lastTime = performance.now();
+      }
+    };
+    closeBtn.onclick = closeMap;
+    modal.onclick = (e) => { if (e.target === modal) closeMap(); };
+    modal.classList.remove('hidden');
+    UI.registerKbChoices([closeBtn]);
   }
 
   function syncPauseBtnIcon() {
@@ -328,6 +350,10 @@
     if (hudDoguBtn) {
       hudDoguBtn.classList.remove('hidden');
       hudDoguBtn.onclick = () => openDoguSwitchModal();
+    }
+    const minimapEl = document.getElementById('minimap');
+    if (minimapEl) {
+      minimapEl.onclick = () => openBigMapModal();
     }
 
     UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);

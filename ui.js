@@ -455,7 +455,7 @@ window.JomonUI = (() => {
       header.className = 'region-acc-header';
       const arrow = document.createElement('span');
       arrow.style.cssText = 'font-size:11px;color:#a8a29e;margin-right:4px;';
-      arrow.textContent = idx === 0 ? '▼' : '▶';
+      arrow.textContent = '▶';
 
       header.innerHTML =
         `<div class="region-acc-top">` +
@@ -468,7 +468,7 @@ window.JomonUI = (() => {
       header.querySelector('.region-acc-top span').prepend(arrow);
 
       const body = document.createElement('div');
-      body.className = 'region-acc-body' + (idx === 0 ? '' : ' hidden');
+      body.className = 'region-acc-body hidden';
 
       const loreHtml = isConquered
         ? `<div style="font-size:12px;font-weight:bold;color:#7dd3fc;margin-top:8px;">${lore.title}</div>` +
@@ -631,8 +631,8 @@ window.JomonUI = (() => {
     renderMinimap(state);
   }
 
-  function renderMinimap(state) {
-    const mm = document.getElementById('minimap');
+  function renderMapCanvas(mm, state, isBig = false) {
+    if (!mm || !state) return;
     const mctx = mm.getContext('2d');
     const mw = mm.width, mh = mm.height;
     const p = state.player, sec = state.elapsed;
@@ -642,7 +642,7 @@ window.JomonUI = (() => {
     mctx.fillStyle = '#0a2239';
     mctx.fillRect(0, 0, mw, mh);
 
-    const step = 3;
+    const step = isBig ? 2 : 3;
     for (let py = 0; py < mh; py += step) {
       for (let px = 0; px < mw; px += step) {
         const nx = px / mw;
@@ -666,6 +666,7 @@ window.JomonUI = (() => {
       }
     }
 
+    const rScale = isBig ? (mw / 112) * 0.72 : 1.0;
     for (const m of MURAS) {
       const mState = getMuraState(m, sec);
       if (mState === 'hidden') continue;
@@ -675,25 +676,34 @@ window.JomonUI = (() => {
       if (mState === 'omen') {
         if (Math.floor(sec * 3) % 2 === 0) {
           mctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
-          mctx.beginPath(); mctx.arc(mx, my, 2.0, 0, Math.PI * 2); mctx.fill();
+          mctx.beginPath(); mctx.arc(mx, my, 2.0 * rScale, 0, Math.PI * 2); mctx.fill();
         }
         continue;
       }
       mctx.fillStyle = found ? '#38bdf8' : (mState === 'ruin' ? '#78716c' : '#fbbf24');
-      mctx.beginPath(); mctx.arc(mx, my, found ? 2.6 : 2.2, 0, Math.PI * 2); mctx.fill();
+      mctx.beginPath(); mctx.arc(mx, my, (found ? 2.6 : 2.2) * rScale, 0, Math.PI * 2); mctx.fill();
     }
 
     if (state.activeBoss) {
       mctx.fillStyle = '#ef4444';
-      mctx.beginPath(); mctx.arc((state.activeBoss.x / WORLD_SIZE) * mw, (state.activeBoss.y / WORLD_SIZE) * mh, 4, 0, Math.PI * 2); mctx.fill();
+      mctx.beginPath(); mctx.arc((state.activeBoss.x / WORLD_SIZE) * mw, (state.activeBoss.y / WORLD_SIZE) * mh, 4 * rScale, 0, Math.PI * 2); mctx.fill();
     }
 
     const px = (p.x / WORLD_SIZE) * mw, py = (p.y / WORLD_SIZE) * mh;
-    mctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    mctx.lineWidth = 1;
-    mctx.strokeRect(px - 10, py - 10, 20, 20);
+    const boxHalf = isBig ? 24 : 10;
+    mctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    mctx.lineWidth = isBig ? 1.5 : 1;
+    mctx.strokeRect(px - boxHalf, py - boxHalf, boxHalf * 2, boxHalf * 2);
     mctx.fillStyle = '#ffffff';
-    mctx.beginPath(); mctx.arc(px, py, 3.2, 0, Math.PI * 2); mctx.fill();
+    mctx.beginPath(); mctx.arc(px, py, 3.2 * rScale, 0, Math.PI * 2); mctx.fill();
+  }
+
+  function renderMinimap(state) {
+    renderMapCanvas(document.getElementById('minimap'), state, false);
+  }
+
+  function renderBigMinimap(state) {
+    renderMapCanvas(document.getElementById('bigMinimap'), state, true);
   }
 
   function closeModalSafe(modalId) {
@@ -824,6 +834,7 @@ window.JomonUI = (() => {
     renderOpening,
     renderMuraBook,
     updateHud,
+    renderBigMinimap,
     initUI
   };
 })();

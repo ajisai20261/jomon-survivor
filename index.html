@@ -179,7 +179,7 @@
     top: calc(92px + env(safe-area-inset-top));
     width: 112px; height: 112px;
     background: rgba(12, 24, 38, 0.88); border: 2px solid rgba(217, 119, 6, 0.7);
-    border-radius: 10px; overflow: hidden; z-index: 12; pointer-events: none;
+    border-radius: 10px; overflow: hidden; z-index: 12; pointer-events: auto; cursor: pointer;
     box-shadow: 0 4px 16px rgba(0,0,0,0.65);
   }
 
@@ -660,6 +660,20 @@
         <div style="font-size:14px;font-weight:bold;color:#fca5a5;">🏠 旅を切り上げてタイトルへ戻る（貝殻は持ち帰り）</div>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="bigMapScreen" class="overlay hidden">
+  <div class="modal-card" style="text-align:center;">
+    <h2 style="margin:0 0 8px;font-size:17px;">日本列島マップ</h2>
+    <canvas id="bigMinimap" width="320" height="320" style="width:min(80vw, 320px);height:min(80vw, 320px);border-radius:12px;border:2px solid rgba(251,191,36,0.65);background:#0a2239;display:block;margin:0 auto;"></canvas>
+    <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;font-size:11px;font-family:sans-serif;color:#e7e5e4;margin:8px 0 10px;">
+      <span>● <b style="color:#ffffff;">白</b>:現在地</span>
+      <span>● <b style="color:#fbbf24;">黄</b>:未発見ムラ</span>
+      <span>● <b style="color:#38bdf8;">水色</b>:発見済ムラ</span>
+      <span>● <b style="color:#ef4444;">赤</b>:精霊ボス</span>
+    </div>
+    <button type="button" class="btn-primary" id="closeBigMapBtn">マップを閉じる</button>
   </div>
 </div>
 
