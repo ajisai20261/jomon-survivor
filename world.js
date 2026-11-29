@@ -299,18 +299,18 @@ window.JomonWorld = (() => {
         let bonusText = '';
         if (lm.kind === 'lake' || lm.kind === 'coast') {
           p.hp = Math.min(p.maxHp, p.hp + 20);
-          if (callbacks.gainXp) callbacks.gainXp(20);
           bonusText = 'EXP +20 ＆ HP +20 回復';
           state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！EXP+20`, color: '#38bdf8', life: 1.4 });
         } else {
           p.shells += 10;
-          if (callbacks.gainXp) callbacks.gainXp(20);
           bonusText = 'EXP +20 ＆ 貝殻 +10枚';
           state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！EXP+20`, color: '#fde047', life: 1.4 });
         }
         state.effects.push({ type: 'ring', x: lm.nx * WORLD_SIZE, y: lm.ny * WORLD_SIZE, r: 120, color: '#7dd3fc', life: 0.65 });
         if (callbacks.onLandmarkEvent) {
           callbacks.onLandmarkEvent(lm, bonusText);
+        } else if (callbacks.gainXp) {
+          callbacks.gainXp(20);
         }
         if (state.paused) return { nearShelter, aborted: true };
       }

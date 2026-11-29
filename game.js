@@ -1243,7 +1243,7 @@
     };
 
     const modal = document.getElementById('discoveryScreen');
-    const kickerEl = modal.querySelector('div');
+    const kickerEl = document.getElementById('discKicker');
     if (kickerEl) kickerEl.textContent = 'NATURAL LANDMARK';
     document.getElementById('discMuraName').textContent = lm.name;
     document.getElementById('discMuraRegion').textContent = `${kindLabels[lm.kind] || '名所'}${bonusText ? ` ｜ 🎁 ${bonusText}` : ''}`;
@@ -1262,6 +1262,7 @@
       if (!state) return;
       state.paused = false;
       lastTime = performance.now();
+      gainXp(20);
     };
     modal.classList.remove('hidden');
     UI.registerKbChoices([closeBtn]);
@@ -1274,7 +1275,7 @@
     Audio.seMuraFound();
 
     const modal = document.getElementById('discoveryScreen');
-    const kickerEl = modal.querySelector('div');
+    const kickerEl = document.getElementById('discKicker');
     if (kickerEl) kickerEl.textContent = 'NEW MURA DISCOVERED';
     const hubTag = UI.REGIONAL_HUB_IDS.includes(m.id) ? '【新スタート拠点解放！】' : '';
     document.getElementById('discMuraName').textContent = m.name;
