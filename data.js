@@ -235,10 +235,10 @@ window.JomonData = (() => {
   ];
 
   const CHARMS = [
-    { id: 'boar_tusk', name: 'イノシシの牙飾り', cost: 20, desc: '全攻撃力 +20%（黒曜石の槍・磨製石斧の超進化条件）' },
-    { id: 'amber_magatama', name: '琥珀の勾玉', cost: 25, desc: 'アイテム吸引範囲 +50%（鹿角の弓・投石紐の超進化条件）' },
-    { id: 'dogu_fragment', name: '土偶の欠片', cost: 30, desc: '最大HP+40 ＆ 被ダメージ20%軽減（火焔土器の超進化条件）' },
-    { id: 'jomon_rope', name: '精霊の縄文紐', cost: 20, desc: '移動速度 +18%（祭祀の石剣・縄文犬の超進化条件）' }
+    { id: 'boar_tusk', name: 'イノシシの牙飾り', cost: 100, desc: '全攻撃力 +20%（黒曜石の槍・磨製石斧の超進化条件）' },
+    { id: 'amber_magatama', name: '琥珀の勾玉', cost: 100, desc: 'アイテム吸引範囲 +50%（鹿角の弓・投石紐の超進化条件）' },
+    { id: 'dogu_fragment', name: '土偶の欠片', cost: 100, desc: '最大HP+40 ＆ 被ダメージ20%軽減（火焔土器の超進化条件）' },
+    { id: 'jomon_rope', name: '精霊の縄文紐', cost: 100, desc: '移動速度 +18%（祭祀の石剣・縄文犬の超進化条件）' }
   ];
 
   const UPGRADE_POOL = [

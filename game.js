@@ -1284,25 +1284,37 @@
 
     const items = [];
 
-    const unownedCharms = CHARMS.filter(c => !state.runCharms.has(c.id));
-    unownedCharms.forEach(c => {
+    // 1. 進化アイテム枠（2つ、100枚）：未購入から優先し、不足分は購入済みから補填
+    const unownedCharms = CHARMS.filter(c => !state.runCharms.has(c.id)).sort(() => Math.random() - 0.5);
+    const ownedCharms = CHARMS.filter(c => state.runCharms.has(c.id)).sort(() => Math.random() - 0.5);
+    const pickedCharms = [...unownedCharms, ...ownedCharms].slice(0, 2);
+
+    pickedCharms.forEach(c => {
+      const isOwned = state.runCharms.has(c.id);
+      const cost = 100;
       const div = document.createElement('div');
       div.className = 'choice-item';
-      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:#fde68a;">【秘宝】${c.name} — ${c.cost}枚</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${c.desc}</div>`;
-      div.onclick = () => {
-        if (state.player.shells >= c.cost) {
-          state.player.shells -= c.cost;
-          state.runCharms.add(c.id);
-          if (c.id === 'boar_tusk') state.player.atkMult += 0.20;
-          if (c.id === 'amber_magatama') state.player.magnet *= 1.5;
-          if (c.id === 'dogu_fragment') { state.player.maxHp += 40; state.player.hp = state.player.maxHp; }
-          if (c.id === 'jomon_rope') state.player.spd *= 1.18;
-          Audio.sePickup(true);
-          finishMerchant(`交易成立！お守り【${c.name}】を身につけた！`);
-        } else {
-          UI.showBanner('貝殻が足りません！', 2000);
-        }
-      };
+      if (isOwned) {
+        div.style.opacity = '0.55';
+        div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:#a8a29e;">【進化秘宝】${c.name} — 購入済</div><div style="font-size:12px;color:#a8a29e;margin-top:3px;font-family:sans-serif;">${c.desc}</div>`;
+        div.onclick = () => UI.showBanner('この進化アイテムはすでに所持しています', 1800);
+      } else {
+        div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:#fde68a;">【進化秘宝】${c.name} — ${cost}枚</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${c.desc}</div>`;
+        div.onclick = () => {
+          if (state.player.shells >= cost) {
+            state.player.shells -= cost;
+            state.runCharms.add(c.id);
+            if (c.id === 'boar_tusk') state.player.atkMult += 0.20;
+            if (c.id === 'amber_magatama') state.player.magnet *= 1.5;
+            if (c.id === 'dogu_fragment') { state.player.maxHp += 40; state.player.hp = state.player.maxHp; }
+            if (c.id === 'jomon_rope') state.player.spd *= 1.18;
+            Audio.sePickup(true);
+            finishMerchant(`交易成立！お守り【${c.name}】を身につけた！`);
+          } else {
+            UI.showBanner('貝殻が足りません！', 2000);
+          }
+        };
+      }
       list.appendChild(div);
       items.push(div);
     });
@@ -1311,7 +1323,7 @@
       {
         id: 'trade_chestnut',
         name: '完熟クリの実セット',
-        cost: 10,
+        cost: 30,
         color: '#84cc16',
         desc: 'その場で HP+40 回復・毒解除 ＆ 経験値+8 を獲得する',
         apply: () => {
@@ -1326,7 +1338,7 @@
       {
         id: 'trade_obsidian',
         name: '黒曜石の鋭刃（砥石済）',
-        cost: 15,
+        cost: 30,
         color: '#e2e8f0',
         desc: 'その場で 25秒間 攻撃力+50% ＆ 会心率+25% の鋭刃状態になる',
         apply: () => {
@@ -1340,7 +1352,7 @@
       {
         id: 'trade_pot',
         name: '神秘の磁石壺（古い土器）',
-        cost: 12,
+        cost: 30,
         color: '#e9d5ff',
         desc: '列島中に散らばる全てのドングリと貝殻をプレイヤーのもとへ一斉吸引する',
         apply: () => {
@@ -1361,7 +1373,7 @@
       {
         id: 'trade_canoe',
         name: '大型丸木舟の貸し出し',
-        cost: 12,
+        cost: 30,
         color: '#38bdf8',
         desc: 'その場で 24秒間 海上を高速航行できる丸木舟に乗船する',
         apply: () => {
@@ -1374,8 +1386,25 @@
       }
     ];
 
-    const extraCount = unownedCharms.length === 0 ? 3 : 2;
-    const pickedGoods = fieldGoods.sort(() => Math.random() - 0.5).slice(0, extraCount);
+    const meatGood = {
+      id: 'trade_meat',
+      name: '獣の焼き肉',
+      cost: 5,
+      color: '#fca5a5',
+      desc: 'その場で HP+10 回復する',
+      apply: () => {
+        const p = state.player;
+        const prev = p.hp;
+        p.hp = Math.min(p.maxHp, p.hp + 10);
+        const gained = Math.round(p.hp - prev);
+        Audio.sePickup(true);
+        state.effects.push({ type: 'dmg', x: p.x, y: p.y - 24, text: gained > 0 ? `肉！HP+${gained}` : 'HP満タン', color: '#4ade80', life: 1.0 });
+      }
+    };
+
+    // 2. 一般アイテム枠（1つ、30枚）＋ 3. 肉枠（1つ、5枚）
+    const pickedGeneral = fieldGoods.sort(() => Math.random() - 0.5).slice(0, 1);
+    const pickedGoods = [...pickedGeneral, meatGood];
 
     pickedGoods.forEach(g => {
       const div = document.createElement('div');
