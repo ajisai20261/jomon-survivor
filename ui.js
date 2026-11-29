@@ -4,7 +4,8 @@
 window.JomonUI = (() => {
   const {
     WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
-    getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel,
+    DIFFICULTY_TIERS,
+    getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel, getKaizukaInfo, getActiveDifficultyConfig,
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
   } = window.JomonData;
   const Audio = window.JomonAudio;
@@ -209,7 +210,7 @@ window.JomonUI = (() => {
     unlockedHubs.forEach(m => {
       const opt = document.createElement('option');
       opt.value = m.id;
-      opt.textContent = `${m.name} — ${m.region}`;
+      opt.textContent = `${m.name} (${getMuraGroupRegion(m)})`;
       sel.appendChild(opt);
     });
 
@@ -238,7 +239,7 @@ window.JomonUI = (() => {
       const lv = saveData.doguLevels[d.id] || 1;
       const opt = document.createElement('option');
       opt.value = d.id;
-      opt.textContent = `${d.name} (Lv.${lv}) — ${d.desc}`;
+      opt.textContent = `${d.name} Lv.${lv}`;
       sel.appendChild(opt);
     });
 
@@ -258,11 +259,41 @@ window.JomonUI = (() => {
     };
   }
 
+  function refreshTitleDifficultySelect() {
+    const sel = document.getElementById('titleDifficultySelect');
+    if (!sel) return;
+    const kLv = getKaizukaInfo().lv;
+    const active = getActiveDifficultyConfig();
+    sel.innerHTML = '';
+
+    DIFFICULTY_TIERS.forEach(d => {
+      const unlocked = kLv >= d.minKaizukaLv;
+      const opt = document.createElement('option');
+      opt.value = String(d.id);
+      opt.disabled = !unlocked;
+      opt.textContent = unlocked
+        ? `${d.name} — ${d.desc}`
+        : `🔒 ${d.name}（貝塚Lv.${d.minKaizukaLv}で解放）`;
+      sel.appendChild(opt);
+    });
+
+    sel.value = String(active.id);
+    if (saveData.selectedDifficulty !== active.id) {
+      saveData.selectedDifficulty = active.id;
+      save();
+    }
+    sel.onchange = () => {
+      saveData.selectedDifficulty = Number(sel.value) || 0;
+      save();
+    };
+  }
+
   function renderTitle() {
     document.getElementById('titleMuraCnt').textContent = saveData.discoveredMuras.length;
     document.getElementById('titleTotalMura').textContent = MURAS.length;
     refreshSpawnMuraSelect();
     refreshTitleDoguSelect();
+    refreshTitleDifficultySelect();
     refreshPreviewIcons();
   }
 
@@ -290,34 +321,6 @@ window.JomonUI = (() => {
     registerKbChoices([btn]);
   }
 
-  const KAIZUKA_TIERS = [
-    { lv: 1, min: 0, title: '小さな貝だまり' },
-    { lv: 2, min: 100, title: '浜辺の貝塚' },
-    { lv: 3, min: 300, title: '潮風の小山' },
-    { lv: 4, min: 600, title: '集落の恵み塚' },
-    { lv: 5, min: 1000, title: '豊かな白貝の丘' },
-    { lv: 6, min: 2000, title: '海幸山幸の大塚' },
-    { lv: 7, min: 3500, title: '列島屈指の貝塚' },
-    { lv: 8, min: 6000, title: '千年を刻む聖塚' },
-    { lv: 9, min: 10000, title: '神話の白亜山' },
-    { lv: 10, min: 15000, title: '伝説の大貝塚' }
-  ];
-
-  function getKaizukaInfo(totalShells) {
-    let cur = KAIZUKA_TIERS[0];
-    let next = KAIZUKA_TIERS[1];
-    for (let i = 0; i < KAIZUKA_TIERS.length; i++) {
-      if (totalShells >= KAIZUKA_TIERS[i].min) {
-        cur = KAIZUKA_TIERS[i];
-        next = KAIZUKA_TIERS[i + 1] || null;
-      }
-    }
-    const progress = next
-      ? Math.max(0, Math.min(1, (totalShells - cur.min) / (next.min - cur.min)))
-      : 1;
-    return { lv: cur.lv, title: cur.title, total: totalShells, nextMin: next ? next.min : null, progress };
-  }
-
   function renderKaizukaVisual(lv) {
     const c = document.getElementById('kaizukaCanvas');
     if (!c) return;
@@ -327,32 +330,32 @@ window.JomonUI = (() => {
 
     // 地面
     ctx.fillStyle = '#3f2e21';
-    ctx.fillRect(0, h - 14, w, 14);
+    ctx.fillRect(0, h - 16, w, 16);
     ctx.fillStyle = '#4d7c0f';
-    ctx.fillRect(0, h - 16, w, 3);
+    ctx.fillRect(0, h - 19, w, 3);
 
-    // 貝塚の土盛り（レベルで高さ・幅が成長）
-    const moundW = 30 + lv * 5.2;
-    const moundH = 8 + lv * 3.0;
+    // 貝塚の土盛り（縦長キャンバスに合わせて高さ・幅が成長）
+    const moundW = 36 + lv * 6.0;
+    const moundH = 12 + lv * 5.2;
     ctx.fillStyle = '#786858';
     ctx.beginPath();
-    ctx.ellipse(w / 2, h - 13, moundW / 2, moundH, 0, Math.PI, 0);
+    ctx.ellipse(w / 2, h - 16, moundW / 2, moundH, 0, Math.PI, 0);
     ctx.fill();
 
-    // 奥の住居や土器（成長に応じて追加）
-    if (lv >= 5) drawEntity(ctx, 'hut', 18, h - 22, 24, { shadow: false });
-    if (lv >= 7) drawEntity(ctx, 'hut', w - 18, h - 22, 24, { shadow: false });
-    if (lv >= 3) drawEntity(ctx, 'doki', w - 16, h - 18, 16, { shadow: false });
-    if (lv >= 8) drawEntity(ctx, 'dogu_shakoki', 16, h - 18, 18, { shadow: false });
-    if (lv >= 10) drawEntity(ctx, 'fire', w / 2, h - 16 - moundH, 16, { shadow: false });
+    // 周囲の住居・土器・土偶・かがり火
+    if (lv >= 5) drawEntity(ctx, 'hut', 18, h - 25, 26, { shadow: false });
+    if (lv >= 7) drawEntity(ctx, 'hut', w - 18, h - 25, 26, { shadow: false });
+    if (lv >= 3) drawEntity(ctx, 'doki', w - 16, h - 20, 18, { shadow: false });
+    if (lv >= 8) drawEntity(ctx, 'dogu_shakoki', 16, h - 20, 20, { shadow: false });
+    if (lv >= 10) drawEntity(ctx, 'fire', w / 2, h - 20 - moundH, 18, { shadow: false });
 
-    // 貝殻をピラミッド状に積み上げる
-    const rows = Math.min(4, 1 + Math.floor((lv + 1) / 3));
+    // 貝殻を縦に高くピラミッド状に積み上げる
+    const rows = Math.min(6, 1 + Math.floor((lv + 1) / 2));
     for (let r = 0; r < rows; r++) {
       const cntInRow = Math.max(1, (rows - r) + Math.floor(lv / 3));
       const spacing = 11;
       const startX = w / 2 - ((cntInRow - 1) * spacing) / 2;
-      const sy = h - 17 - r * 8;
+      const sy = h - 21 - r * 10;
       for (let i = 0; i < cntInRow; i++) {
         drawEntity(ctx, 'shell', startX + i * spacing, sy, 13, { shadow: false });
       }
@@ -360,8 +363,14 @@ window.JomonUI = (() => {
   }
 
   function renderShop() {
-    document.getElementById('shopShells').textContent = saveData.shells;
     const totalCumul = Math.max(saveData.totalDeposited || 0, saveData.shells || 0);
+    const usedShells = Math.max(0, totalCumul - (saveData.shells || 0));
+    const cumulEl = document.getElementById('shopCumulShells');
+    const usedEl = document.getElementById('shopUsedShells');
+    if (cumulEl) cumulEl.textContent = totalCumul.toLocaleString();
+    if (usedEl) usedEl.textContent = usedShells.toLocaleString();
+    document.getElementById('shopShells').textContent = (saveData.shells || 0).toLocaleString();
+
     const kInfo = getKaizukaInfo(totalCumul);
     const lvBadge = document.getElementById('kaizukaLvBadge');
     const titleTxt = document.getElementById('kaizukaTitleText');
@@ -371,8 +380,8 @@ window.JomonUI = (() => {
     if (titleTxt) titleTxt.textContent = kInfo.title;
     if (nextTxt) {
       nextTxt.textContent = kInfo.nextMin
-        ? `累積貝殻: ${kInfo.total.toLocaleString()}枚（次Lvまで ${Math.max(0, kInfo.nextMin - kInfo.total).toLocaleString()}枚）`
-        : `累積貝殻: ${kInfo.total.toLocaleString()}枚（最大Lv到達！）`;
+        ? `次Lvまであと ${Math.max(0, kInfo.nextMin - kInfo.total).toLocaleString()}枚`
+        : `最大Lv到達！`;
     }
     if (progBar) progBar.style.width = `${Math.round(kInfo.progress * 100)}%`;
     renderKaizukaVisual(kInfo.lv);

@@ -79,6 +79,7 @@ window.JomonEntities = (() => {
 
   function spawnEnemy(state, W, H, diff, isLate, forcedAngle = null, forcedSprite = null) {
     const p = state.player, sec = state.elapsed;
+    const dc = state.diffConfig || { enemyHpMult: 1.0, enemySpdMult: 1.0, shellMult: 1.0 };
     const sea = getSeaLevel(sec);
     const ang = forcedAngle !== null ? forcedAngle : Math.random() * Math.PI * 2;
     const dist = Math.max(W, H) * 0.58 + 70 + Math.random() * 110;
@@ -111,9 +112,9 @@ window.JomonEntities = (() => {
         }
         state.enemies.push({
           x: wx, y: wy,
-          hp: WHALE_TYPE.hp * (1 + sec / 900),
-          maxHp: WHALE_TYPE.hp * (1 + sec / 900),
-          spd: WHALE_TYPE.spd, r: WHALE_TYPE.r, sprite: WHALE_TYPE.sprite, size: WHALE_TYPE.size,
+          hp: WHALE_TYPE.hp * (1 + sec / 900) * dc.enemyHpMult,
+          maxHp: WHALE_TYPE.hp * (1 + sec / 900) * dc.enemyHpMult,
+          spd: WHALE_TYPE.spd * dc.enemySpdMult, r: WHALE_TYPE.r, sprite: WHALE_TYPE.sprite, size: WHALE_TYPE.size,
           xpVal: WHALE_TYPE.xp, shellChance: 1.0,
           kbResist: WHALE_TYPE.kb, kbX: 0, kbY: 0, hitStun: 0,
           aiSeed: Math.random() * 100,
@@ -129,8 +130,8 @@ window.JomonEntities = (() => {
     if (!inWater && !forcedSprite && sec >= 440 && sec < 520 && Math.random() < 0.14) {
       state.enemies.push({
         x: ex, y: ey,
-        hp: 48 + sec * 0.12, maxHp: 48 + sec * 0.12,
-        spd: 98, r: 16, sprite: 'raider_boy', size: 52,
+        hp: (48 + sec * 0.12) * dc.enemyHpMult, maxHp: (48 + sec * 0.12) * dc.enemyHpMult,
+        spd: 98 * dc.enemySpdMult, r: 16, sprite: 'raider_boy', size: 52,
         xpVal: 3, shellChance: 0.65,
         kbResist: 0.68, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 100,
         shootTimer: 0.8 + Math.random() * 0.9,
@@ -216,11 +217,11 @@ window.JomonEntities = (() => {
 
     state.enemies.push({
       x: ex, y: ey, anchorX: ex, anchorY: ey,
-      hp: t.hp * diff * hpMult, maxHp: t.hp * diff * hpMult,
-      spd: t.spd * (0.9 + Math.random() * 0.2) * spdMult,
+      hp: t.hp * diff * hpMult * dc.enemyHpMult, maxHp: t.hp * diff * hpMult * dc.enemyHpMult,
+      spd: t.spd * (0.9 + Math.random() * 0.2) * spdMult * dc.enemySpdMult,
       r: t.r * sizeMult, sprite: t.sprite, size: Math.round(t.size * sizeMult),
       xpVal: Math.max(1, Math.round(t.xp * xpMult)),
-      shellChance: Math.min(1, t.shell * shellMult),
+      shellChance: Math.min(1, t.shell * shellMult * (dc.shellMult > 1 ? 1.25 : 1.0)),
       kbResist: isElite ? Math.min(0.92, t.kb + 0.22) : t.kb,
       kbX: 0, kbY: 0, hitStun: 0,
       aiSeed: Math.random() * 100,
@@ -237,14 +238,15 @@ window.JomonEntities = (() => {
 
   function spawnSpiritBoss(state, bDef) {
     const p = state.player;
+    const dc = state.diffConfig || { enemyHpMult: 1.0, enemySpdMult: 1.0 };
     const ang = Math.random() * Math.PI * 2;
     const dist = 340;
     const bx = Math.max(600, Math.min(WORLD_SIZE - 600, p.x + Math.cos(ang) * dist));
     const by = Math.max(600, Math.min(WORLD_SIZE - 600, p.y + Math.sin(ang) * dist));
-    const hp = 680 + state.elapsed * 1.65;
+    const hp = (680 + state.elapsed * 1.65) * dc.enemyHpMult;
     const boss = {
       x: bx, y: by, hp, maxHp: hp,
-      spd: 78, r: 38, sprite: bDef.bossSprite, name: bDef.bossName, doguId: bDef.id,
+      spd: 78 * dc.enemySpdMult, r: 38, sprite: bDef.bossSprite, name: bDef.bossName, doguId: bDef.id,
       size: 108, xpVal: 25, shellChance: 1.0,
       kbResist: 0.96, kbX: 0, kbY: 0, hitStun: 0,
       isBoss: true, isElite: true, facingLeft: false, flashTimer: 0,

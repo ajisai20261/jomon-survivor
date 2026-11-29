@@ -273,6 +273,7 @@ window.JomonData = (() => {
     doguLevels: {}, equippedDogu: null,
     upgrades: { atk: 0, hp: 0, spd: 0, mag: 0 },
     rerollLv: 0, banishLv: 0, reviveLv: 0,
+    selectedDifficulty: 0,
     clearedOnce: false
   };
 
@@ -284,6 +285,7 @@ window.JomonData = (() => {
   if (typeof saveData.rerollLv !== 'number') saveData.rerollLv = 0;
   if (typeof saveData.banishLv !== 'number') saveData.banishLv = 0;
   if (typeof saveData.reviveLv !== 'number') saveData.reviveLv = 0;
+  if (typeof saveData.selectedDifficulty !== 'number') saveData.selectedDifficulty = 0;
 
   function save() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
@@ -300,8 +302,52 @@ window.JomonData = (() => {
     saveData.rerollLv = 0;
     saveData.banishLv = 0;
     saveData.reviveLv = 0;
+    saveData.selectedDifficulty = 0;
     saveData.clearedOnce = false;
     save();
+  }
+
+  const KAIZUKA_TIERS = [
+    { lv: 1, min: 0, title: '小さな貝だまり' },
+    { lv: 2, min: 100, title: '浜辺の貝塚' },
+    { lv: 3, min: 350, title: '潮風の小山' },
+    { lv: 4, min: 1000, title: '集落の恵み塚' },
+    { lv: 5, min: 2500, title: '豊かな白貝の丘' },
+    { lv: 6, min: 6000, title: '海幸山幸の大塚' },
+    { lv: 7, min: 15000, title: '列島屈指の貝塚' },
+    { lv: 8, min: 35000, title: '千年を刻む聖塚' },
+    { lv: 9, min: 65000, title: '神話の白亜山' },
+    { lv: 10, min: 100000, title: '伝説の大貝塚' }
+  ];
+
+  const DIFFICULTY_TIERS = [
+    { id: 0, minKaizukaLv: 1, name: '平穏（通常）', desc: '標準（XP×1 / 貝殻×1）', enemyHpMult: 1.0, enemyAtkMult: 1.0, enemySpdMult: 1.0, xpMult: 1.0, shellMult: 1.0 },
+    { id: 1, minKaizukaLv: 4, name: '荒ぶる大地', desc: '敵強（XP×1.25 / 貝殻×1.5）', enemyHpMult: 1.35, enemyAtkMult: 1.2, enemySpdMult: 1.08, xpMult: 1.25, shellMult: 1.5 },
+    { id: 2, minKaizukaLv: 7, name: '修羅の列島', desc: '敵激強（XP×1.5 / 貝殻×2.5）', enemyHpMult: 1.85, enemyAtkMult: 1.45, enemySpdMult: 1.15, xpMult: 1.5, shellMult: 2.5 },
+    { id: 3, minKaizukaLv: 10, name: '神話の試練', desc: '超強い（XP×2.0 / 貝殻×4.0）', enemyHpMult: 2.6, enemyAtkMult: 1.8, enemySpdMult: 1.22, xpMult: 2.0, shellMult: 4.0 }
+  ];
+
+  function getKaizukaInfo(totalShells = Math.max(saveData.totalDeposited || 0, saveData.shells || 0)) {
+    let cur = KAIZUKA_TIERS[0];
+    let next = KAIZUKA_TIERS[1];
+    for (let i = 0; i < KAIZUKA_TIERS.length; i++) {
+      if (totalShells >= KAIZUKA_TIERS[i].min) {
+        cur = KAIZUKA_TIERS[i];
+        next = KAIZUKA_TIERS[i + 1] || null;
+      }
+    }
+    const progress = next
+      ? Math.max(0, Math.min(1, (totalShells - cur.min) / (next.min - cur.min)))
+      : 1;
+    return { lv: cur.lv, title: cur.title, total: totalShells, nextMin: next ? next.min : null, progress };
+  }
+
+  function getActiveDifficultyConfig() {
+    const kLv = getKaizukaInfo().lv;
+    const reqId = Number(saveData.selectedDifficulty || 0);
+    const unlocked = DIFFICULTY_TIERS.filter(d => kLv >= d.minKaizukaLv);
+    const chosen = unlocked.find(d => d.id === reqId) || unlocked[unlocked.length - 1] || DIFFICULTY_TIERS[0];
+    return chosen;
   }
 
   function getElevation(nx, ny) {
@@ -390,9 +436,13 @@ window.JomonData = (() => {
     STORAGE_KEY,
     REGION_LORE,
     REGION_BONUSES,
+    KAIZUKA_TIERS,
+    DIFFICULTY_TIERS,
     getMuraGroupRegion,
     isRegionConquered,
     getEquipmentMaxLevel,
+    getKaizukaInfo,
+    getActiveDifficultyConfig,
     MURAS,
     DOGU_DEFS,
     CHARMS,

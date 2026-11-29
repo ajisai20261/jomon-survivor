@@ -4,7 +4,7 @@
 (() => {
   const {
     WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS,
-    saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel
+    saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig
   } = window.JomonData;
 
   const Audio = window.JomonAudio;
@@ -255,6 +255,7 @@
     }
     const eqDef = eqId ? DOGU_DEFS.find(d => d.id === eqId) : null;
     const eqLv = eqDef ? (saveData.doguLevels[eqDef.id] || 1) : 0;
+    const diffConfig = getActiveDifficultyConfig();
 
     const weatherParticles = Array.from({ length: 34 }, () => ({
       x: Math.random() * W, y: Math.random() * H,
@@ -265,6 +266,8 @@
       paused: false,
       doguMenuShownOnce: false,
       pendingDoguMenuTimer: 0,
+      diffConfig,
+      xpFrac: 0,
       elapsed: 0,
       shake: 0,
       hitstop: 0,
@@ -328,7 +331,8 @@
     }
 
     UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);
-    UI.showBanner(`${startMura.name} から旅が始まった！${UI.getGameSpeed() === 2 ? '（速度×2）' : ''}`, 3500);
+    const diffPrefix = diffConfig.id > 0 ? `【${diffConfig.name}】` : '';
+    UI.showBanner(`${diffPrefix}${startMura.name} から旅が始まった！${UI.getGameSpeed() === 2 ? '（速度×2）' : ''}`, 3500);
 
     lastTime = performance.now();
     if (rafId) cancelAnimationFrame(rafId);
@@ -450,7 +454,8 @@
     if (p.invuln > 0) return;
     const armorCut = Math.min(0.60, (p.weapons.armor || 0) * 0.12);
     const charmCut = state.runCharms.has('dogu_fragment') ? 0.80 : 1.0;
-    const finalDmg = Math.max(1, rawDmg * (1 - armorCut) * charmCut);
+    const enemyAtkMult = (state && state.diffConfig) ? state.diffConfig.enemyAtkMult : 1.0;
+    const finalDmg = Math.max(1, rawDmg * enemyAtkMult * (1 - armorCut) * charmCut);
     p.hp -= finalDmg;
     p.invuln = 0.35;
     state.shake = Math.max(state.shake, 6);
@@ -469,7 +474,11 @@
 
   function gainXp(val) {
     const p = state.player;
-    p.xp += val;
+    const xpMult = (state && state.diffConfig) ? state.diffConfig.xpMult : 1.0;
+    const total = val * xpMult + (state.xpFrac || 0);
+    const addXp = Math.floor(total);
+    state.xpFrac = total - addXp;
+    p.xp += addXp;
     while (p.xp >= p.nextXp) {
       p.xp -= p.nextXp;
       p.lv++;
@@ -1113,7 +1122,13 @@
       }
       if (d < 24) {
         if (pk.type === 'xp') { Audio.sePickup(false); gainXp(pk.val); }
-        else if (pk.type === 'shell') { Audio.sePickup(true); p.shells += pk.val; }
+        else if (pk.type === 'shell') {
+          Audio.sePickup(true);
+          const sMult = (state && state.diffConfig) ? state.diffConfig.shellMult : 1.0;
+          const rawS = pk.val * sMult;
+          const gainedS = Math.floor(rawS) + (Math.random() < (rawS % 1) ? 1 : 0);
+          p.shells += Math.max(1, gainedS);
+        }
         else if (pk.type === 'meat') {
           Audio.sePickup(true);
           const healAmt = pk.val || 5;
