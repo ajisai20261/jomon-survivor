@@ -214,8 +214,8 @@ window.JomonData = (() => {
 
   const DOGU_DEFS = [
     { id: 'boar', name: 'イノシシ土偶', sprite: 'dogu_boar', bossSprite: 'boss_boar', bossName: '荒ぶる牙の霊獣', spawnAt: 140, cd: 6.5, desc: '巨大な霊獣イノシシを召喚し敵陣を貫通突撃！' },
-    { id: 'heart', name: 'ハート形土偶', sprite: 'dogu_heart', bossSprite: 'boss_heart', bossName: '母なる大地の精霊', spawnAt: 300, cd: 8.5, desc: '生命の波動でHP・毒を回復し周囲のアイテムを吸引！' },
-    { id: 'shell', name: '貝輪の土偶', sprite: 'dogu_shell', bossSprite: 'boss_shell', bossName: '荒海を統べる潮霊', spawnAt: 480, cd: 5.5, desc: '全方位へ潮騒の衝撃波を放ち敵を吹き飛ばす！' },
+    { id: 'heart', name: 'ハート形土偶', sprite: 'dogu_heart', bossSprite: 'boss_heart', bossName: '母なる大地の精霊', spawnAt: 300, cd: 8.5, desc: '生命の波動でHPを少し回復し、毒を解除する！' },
+    { id: 'shell', name: '貝輪の土偶', sprite: 'dogu_shell', bossSprite: 'boss_shell', bossName: '荒海を統べる潮霊', spawnAt: 480, cd: 5.5, desc: '全方位へ潮騒の衝撃波を放ち、周囲のアイテムを吸引！' },
     { id: 'flame', name: '火焔土器の霊', sprite: 'dogu_flame', bossSprite: 'boss_flame', bossName: '焦熱を纏う焔霊', spawnAt: 660, cd: 5.8, desc: '周囲を焼き払う紅蓮の炎の輪を展開！' },
     { id: 'shakoki', name: '遮光器土偶', sprite: 'dogu_shakoki', bossSprite: 'boss_shakoki', bossName: '時空を超える星辰霊', spawnAt: 840, cd: 4.8, desc: '複数の敵に神秘の星辰レーザーを同時照射！' }
   ];

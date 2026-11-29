@@ -532,12 +532,10 @@
     if (sec >= 200 && !state.kaishinWarned) {
       state.kaishinWarned = true;
       handleEraShift('縄文前期・縄文海進', '海面が上昇！沿岸や携帯の丸木舟を活用せよ！');
-      UI.showBanner('【縄文海進】海面が上昇！沿岸の「丸木舟」やムラの呪術師を活用せよ！', 5000);
     }
     if (sec >= 440 && !state.akahoyaWarned) {
       state.akahoyaWarned = true; state.shake = 14;
       handleEraShift('鬼界アカホヤ大噴火', '火山灰が列島を襲う！近くのムラへ避難せよ！');
-      UI.showBanner('【鬼界アカホヤ噴火】火山灰が列島を襲う！近くのムラ（竪穴住居）へ避難せよ！', 5500);
     }
     if (sec >= 520 && !state.midWarned) {
       state.midWarned = true;
@@ -546,17 +544,15 @@
     if (sec >= 680 && !state.postMidWarned) {
       state.postMidWarned = true;
       handleEraShift('縄文後期', '気候が冷涼化し、環状列石と石剣・土面の祭祀文化が広まった！');
-      UI.showBanner('【縄文後期】新たなムラが出現！祭祀と交易のネットワークを広げよ！', 4800);
     }
     if (sec >= 840 && !state.lateWarned) {
       state.lateWarned = true;
       handleEraShift('縄文晩期', '厳冬と『病霊』が蔓延…土偶の祈りで生き抜け！');
-      UI.showBanner('【縄文晩期・寒冷化】厳しい冬と『病霊』が蔓延…土偶の祈りで生き抜け！', 5000);
     }
 
     if (sec >= 180 && !state.rush180Done) {
       state.rush180Done = true; state.shake = 10;
-      UI.showBanner('【大群襲来！】進行方向にイノシシとシカの超大群が現れた！', 4200);
+      UI.showBanner('【大群襲来！】前方にイノシシ・シカの群れ！', 4200);
       const rushBase = p.lastMoveAng || 0;
       const rushArc = (Math.PI * 4) / 3; // 進行方向中心に約240度
       for (let i = 0; i < 36; i++) {
@@ -571,24 +567,24 @@
     }
     if (sec >= 420 && !state.rush420Done) {
       state.rush420Done = true; state.shake = 12;
-      UI.showBanner('【噴火前兆ラッシュ！】山を追われた獣とシカの超大群が殺到！', 4200);
+      UI.showBanner('【噴火前兆！】獣とシカの群れが殺到！', 4200);
       for (let i = 0; i < 42; i++) spawnEnemy(state, W, H, 2.1, false, (Math.PI * 2 / 42) * i);
       for (let i = 0; i < 20; i++) spawnEnemy(state, W, H, 2.1, false, (Math.PI * 2 / 20) * i + 0.14, 'deer');
       for (const e of state.enemies) { if (e.isDeer) e.isStampeding = true; }
     }
     if (sec >= 600 && !state.rush600Done) {
       state.rush600Done = true; state.shake = 12;
-      UI.showBanner('【縄文中期・百獣の狂乱！】四方八方から荒ぶる獣の大波が押し寄せる！', 4200);
+      UI.showBanner('【百獣の狂乱！】四方から獣の大群が迫る！', 4200);
       for (let i = 0; i < 54; i++) spawnEnemy(state, W, H, 3.4, false, (Math.PI * 2 / 54) * i);
     }
     if (sec >= 780 && !state.rush780Done) {
       state.rush780Done = true; state.shake = 14;
-      UI.showBanner('【縄文後期・大包囲網！】猛獣と精霊の混成大群が列島を埋め尽くす！', 4200);
+      UI.showBanner('【大包囲網！】猛獣と精霊の大群が迫る！', 4200);
       for (let i = 0; i < 64; i++) spawnEnemy(state, W, H, 4.6, false, (Math.PI * 2 / 64) * i);
     }
     if (sec >= 920 && !state.rush920Done) {
       state.rush920Done = true; state.shake = 16;
-      UI.showBanner('【縄文晩期・最終総攻撃！】無数の病霊と獣の群れが最後の試練として襲いかかる！', 4500);
+      UI.showBanner('【最終総攻撃！】病霊と獣の群れが襲来！', 4500);
       for (let i = 0; i < 74; i++) spawnEnemy(state, W, H, 5.6, true, (Math.PI * 2 / 74) * i);
     }
 
@@ -708,7 +704,7 @@
         const baseAng = Math.random() * Math.PI * 2;
         const sp = Math.random() < 0.5 ? 'boar' : 'wolf';
         UI.showBanner(
-          sp === 'boar' ? '【小群襲来】イノシシの小群が近づいてきた！' : '【小群襲来】オオカミの小群が現れた！',
+          sp === 'boar' ? '【小群襲来】イノシシの群れが接近！' : '【小群襲来】オオカミの群れが接近！',
           2600
         );
         for (let i = 0; i < cnt; i++) {
@@ -723,14 +719,14 @@
           const isNorth = (p.y / WORLD_SIZE) <= 0.46 && (p.x / WORLD_SIZE) >= 0.64;
           const marineSp = isNorth && Math.random() < 0.5 ? 'sea_lion' : 'shark';
           const cnt = Math.min(10, roomLeft);
-          UI.showBanner('【海の群れ】沿岸から海の猛者が一斉に迫る！', 3200);
+          UI.showBanner('【海の群れ】海の猛者が一斉に迫る！', 3200);
           for (let i = 0; i < cnt; i++) {
             const a = baseAng + (i - (cnt - 1) / 2) * 0.14;
             spawnEnemy(state, W, H, diff, isLate, a, marineSp);
           }
         } else if (roll < 0.5) {
           const half = Math.min(6, Math.floor(roomLeft / 2));
-          UI.showBanner('【挟み撃ち】オオカミの群れが左右から迫る！', 3200);
+          UI.showBanner('【挟み撃ち】オオカミが左右から迫る！', 3200);
           for (let i = 0; i < half; i++) {
             const spread = (i - (half - 1) / 2) * 0.16;
             spawnEnemy(state, W, H, diff, isLate, baseAng + spread, 'wolf');
@@ -741,8 +737,8 @@
           const stampSp = Math.random() < 0.6 ? 'deer' : 'boar';
           UI.showBanner(
             stampSp === 'deer'
-              ? '【一方向スタンピード】シカの群れが一斉に駆け抜ける！'
-              : '【突進の波】イノシシの群れが片側から押し寄せる！',
+              ? '【大移動】シカの群れが駆け抜ける！'
+              : '【突進の波】イノシシが片側から迫る！',
             3200
           );
           for (let i = 0; i < cnt; i++) {

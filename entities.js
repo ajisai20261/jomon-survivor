@@ -748,21 +748,22 @@ window.JomonEntities = (() => {
         r: 42, dmg: Math.round(95 * lvMult), pierce: 999, isSpiritMagic: true, knockback: 380, life: 1.6
       });
     } else if (d.id === 'heart') {
-      const heal = Math.round(28 * lvMult);
+      const heal = Math.round(14 * lvMult);
       p.hp = Math.min(p.maxHp, p.hp + heal);
       p.poisonTimer = 0; p.poisonDps = 0;
-      state.pickups.forEach(pk => { pk.forced = true; pk.popTimer = 0; });
       state.effects.push({
         type: 'jomon_sigil', x: p.x, y: p.y, r: 220,
         theme: 'heart', color: '#4ade80', rot: 0, rotSpd: 1.6, life: 0.85, maxLife: 0.85
       });
-      state.effects.push({ type: 'dmg', x: p.x, y: p.y - 28, text: `土偶の祈り！HP+${heal}＆全吸引`, color: '#4ade80', life: 1.3 });
+      state.effects.push({ type: 'dmg', x: p.x, y: p.y - 28, text: `土偶の祈り！HP+${heal}`, color: '#4ade80', life: 1.3 });
     } else if (d.id === 'shell') {
       state.shake = Math.max(state.shake, 6);
+      state.pickups.forEach(pk => { pk.forced = true; pk.popTimer = 0; });
       state.effects.push({
         type: 'jomon_sigil', x: p.x, y: p.y, r: 240,
         theme: 'shell', color: '#38bdf8', rot: 0, rotSpd: 2.0, life: 0.75, maxLife: 0.75
       });
+      state.effects.push({ type: 'dmg', x: p.x, y: p.y - 28, text: '潮騒の加護！全吸引', color: '#7dd3fc', life: 1.1 });
       for (let i = state.enemies.length - 1; i >= 0; i--) {
         const e = state.enemies[i];
         const dx = e.x - p.x, dy = e.y - p.y;

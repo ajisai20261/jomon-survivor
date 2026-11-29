@@ -114,6 +114,11 @@ window.JomonUI = (() => {
   function showMajorCutin(kicker, title, sub = '', isBoss = false, ms = 3200) {
     const el = document.getElementById('majorCutin');
     if (!el) return;
+    const banner = document.getElementById('eventBanner');
+    if (banner) {
+      banner.classList.add('hidden');
+      clearTimeout(bannerTimer);
+    }
     document.getElementById('cutinKicker').textContent = kicker;
     document.getElementById('cutinTitle').textContent = title;
     const subEl = document.getElementById('cutinSub');
