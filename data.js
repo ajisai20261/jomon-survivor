@@ -85,6 +85,20 @@ window.JomonData = (() => {
     }
   };
 
+  const REGION_BONUSES = {
+    '北海道': { equipId: 'boots', bonusMax: 2, label: '編布の履物 最大Lv.7' },
+    '東北': { equipId: 'spear', bonusMax: 2, label: '黒曜石の槍 最大Lv.7' },
+    '関東': { equipId: 'mask', bonusMax: 2, label: '縄文の土面 最大Lv.7' },
+    '北陸': { equipId: 'doki', bonusMax: 2, label: '回転する縄文土器 最大Lv.7' },
+    '中部': { equipId: 'axe', bonusMax: 2, label: '磨製石斧 最大Lv.7' },
+    '東海': { equipId: 'dog', bonusMax: 2, label: '相棒の縄文犬 最大Lv.7' },
+    '近畿': { equipId: 'acorn', bonusMax: 2, label: 'ドングリ団子 最大Lv.7' },
+    '中国': { equipId: 'bow', bonusMax: 2, label: '鹿角の弓 最大Lv.7' },
+    '四国': { equipId: 'armor', bonusMax: 2, label: '獣皮の胸当て 最大Lv.7' },
+    '九州': { equipId: 'sword', bonusMax: 2, label: '祭祀の石剣 最大Lv.7' },
+    '沖縄': { equipId: 'canoe_gear', bonusMax: 2, label: '携帯丸木船 最大Lv.7' }
+  };
+
   function getMuraGroupRegion(mura) {
     if (!mura || !mura.region) return 'その他';
     const idx = mura.region.indexOf('（');
@@ -351,13 +365,34 @@ window.JomonData = (() => {
     return getMuraState(mura, sec) === 'active';
   }
 
+  function isRegionConquered(regName) {
+    if (!regName) return false;
+    if (Array.isArray(saveData.conqueredRegions) && saveData.conqueredRegions.includes(regName)) return true;
+    const regMuras = MURAS.filter(m => getMuraGroupRegion(m) === regName);
+    return regMuras.length > 0 && regMuras.every(m => saveData.discoveredMuras.includes(m.id));
+  }
+
+  function getEquipmentMaxLevel(equipId) {
+    const def = UPGRADE_POOL.find(u => u.id === equipId);
+    const baseMax = def ? def.max : 5;
+    for (const [regName, bonus] of Object.entries(REGION_BONUSES)) {
+      if (bonus.equipId === equipId && isRegionConquered(regName)) {
+        return baseMax + (bonus.bonusMax || 0);
+      }
+    }
+    return baseMax;
+  }
+
   return {
     WORLD_SIZE,
     GIMMICK_CELL,
     ERA_LIMIT_SEC,
     STORAGE_KEY,
     REGION_LORE,
+    REGION_BONUSES,
     getMuraGroupRegion,
+    isRegionConquered,
+    getEquipmentMaxLevel,
     MURAS,
     DOGU_DEFS,
     CHARMS,

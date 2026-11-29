@@ -4,7 +4,7 @@
 (() => {
   const {
     WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS,
-    saveData, save, getElevation, getSeaLevel, isMuraActive
+    saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel
   } = window.JomonData;
 
   const Audio = window.JomonAudio;
@@ -102,11 +102,17 @@
     });
   }
 
+  function syncPauseBtnIcon() {
+    const pauseBtn = document.getElementById('hudPauseBtn');
+    if (pauseBtn) pauseBtn.textContent = isUserPaused ? '▶' : '⏸';
+  }
+
   function closePauseModal() {
     const modal = document.getElementById('pauseScreen');
     if (modal) modal.classList.add('hidden');
     UI.clearKbChoices();
     isUserPaused = false;
+    syncPauseBtnIcon();
     if (state) {
       state.paused = false;
       lastTime = performance.now();
@@ -122,6 +128,7 @@
     if (state.paused || isAnyModalOpen()) return;
 
     isUserPaused = true;
+    syncPauseBtnIcon();
     state.paused = true;
     UI.clearMoveKeys();
     resetPointerStick();
@@ -226,6 +233,7 @@
     UI.clearMoveKeys();
     resetPointerStick();
     isUserPaused = false;
+    syncPauseBtnIcon();
     hudTickAccum = 0;
 
     Audio.setMode('pioneer');
@@ -272,7 +280,7 @@
       rerollsLeft: saveData.rerollLv || 0,
       banishesLeft: saveData.banishLv || 0,
       banishedIds: new Set(),
-      revivesLeft: saveData.reviveLv || 0,
+      revivesLeft: Math.min(1, saveData.reviveLv || 0),
       runCharms: new Set(),
       evolutions: new Set(),
       dogs: [],
@@ -1484,17 +1492,18 @@
       }
 
       const readyEvos = EVOLUTIONS.filter(ev => {
-        const wDef = UPGRADE_POOL.find(u => u.id === ev.weapon);
+        const maxLv = getEquipmentMaxLevel(ev.weapon);
         return !state.evolutions.has(ev.id) &&
                !state.banishedIds.has(ev.id) &&
-               (p.weapons[ev.weapon] || 0) >= (wDef ? wDef.max : 5) &&
+               (p.weapons[ev.weapon] || 0) >= maxLv &&
                state.runCharms.has(ev.charm);
       });
 
       const avail = UPGRADE_POOL.filter(u => {
         if (state.banishedIds.has(u.id)) return false;
         const curLv = p.weapons[u.id] || 0;
-        if (curLv >= u.max) return false;
+        const maxLv = getEquipmentMaxLevel(u.id);
+        if (curLv >= maxLv) return false;
         if (curLv === 0) {
           if (u.category === 'weapon' && weaponSlotsFull) return false;
           if (u.category === 'gear' && gearSlotsFull) return false;
@@ -1535,7 +1544,8 @@
         } else if (isFeast) {
           div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#4ade80;">${u.name}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${u.desc}</div></div>`;
         } else {
-          const lvLabel = lv === 0 ? `${catTag} 新規装備 (Lv.1/${u.max})` : `${catTag} (Lv.${lv} → Lv.${lv + 1}/${u.max})`;
+          const maxLv = getEquipmentMaxLevel(u.id);
+          const lvLabel = lv === 0 ? `${catTag} 新規装備 (Lv.1/${maxLv})` : `${catTag} (Lv.${lv} → Lv.${lv + 1}/${maxLv})`;
           div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#fde68a;">${u.name} <span style="font-size:12px;color:#fcd34d;">${lvLabel}</span></div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${banishMode ? 'クリックでこの候補をこの周回から封印します' : u.desc}</div></div>`;
         }
 
@@ -1625,7 +1635,8 @@
       document.getElementById('resultTitle').textContent = '列島の大地に還った…';
       document.getElementById('resultStory').textContent =
         "旅は途中で途絶えたが、持ち帰った貝殻はムラの貝塚に積み上がり、\n" +
-        "発見したムラの記憶と土偶の加護は、次の世代の旅人へと引き継がれる。";
+        "発見したムラの記憶と土偶の加護は、次の世代の旅人へと引き継がれる。\n\n" +
+        "💡 再スタート時はタイトル画面の「マイ貝塚（強化）」で、持ち帰った貝殻を使って基礎ステータスを強化できます！";
     }
     document.getElementById('resYear').textContent = bc.toLocaleString();
     document.getElementById('resTime').textContent = sec;

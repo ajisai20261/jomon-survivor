@@ -435,7 +435,7 @@ window.JomonWorld = (() => {
       ctx.globalAlpha = 0.82;
       ctx.font = 'bold 11px sans-serif';
       ctx.fillStyle = isNewMura ? '#fde047' : '#e7e5e4';
-      ctx.fillText(`(${km}キロ)`, gx, gy + 15);
+      ctx.fillText(`${km}㎞`, gx, gy + 15);
       ctx.restore();
     }
   }

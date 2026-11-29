@@ -581,7 +581,7 @@ window.JomonEntities = (() => {
     if (w.doki > 0) {
       const isEvo = state.evolutions.has('evo_doki');
       t.dokiAngle += dt * (isEvo ? 4.8 : 2.5 + w.doki * 0.35);
-      const cnt = isEvo ? 6 : Math.min(5, w.doki);
+      const cnt = isEvo ? 6 : Math.min(6, w.doki);
       const rad = isEvo ? 115 : 76 + w.doki * 6;
       const dmg = (isEvo ? 58 : 14 + w.doki * 5) * dt * 4.2;
       for (let i = 0; i < cnt; i++) {

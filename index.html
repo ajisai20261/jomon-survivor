@@ -432,35 +432,92 @@
     opacity: 0.4; cursor: not-allowed;
   }
 
-  .shop-row {
-    display: flex; justify-content: space-between; align-items: center;
-    background: rgba(41, 37, 36, 0.85); border: 1px solid #57534e; border-radius: 10px;
-    padding: 10px 12px; margin-bottom: 8px; font-family: sans-serif; gap: 8px;
+  .kaizuka-hero {
+    background: linear-gradient(180deg, rgba(41, 37, 36, 0.92), rgba(20, 18, 16, 0.95));
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-family: sans-serif;
   }
+  .kaizuka-hero-top {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .kaizuka-canvas-wrap {
+    flex: 0 0 92px; width: 92px; height: 68px; border-radius: 10px;
+    background: radial-gradient(circle at 50% 75%, rgba(120, 53, 15, 0.35), rgba(12, 10, 9, 0.85));
+    border: 1px solid rgba(253, 230, 138, 0.3);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .kaizuka-info { flex: 1; min-width: 0; text-align: left; }
+  .kaizuka-lv-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .kaizuka-lv-badge {
+    background: rgba(217, 119, 6, 0.32); border: 1px solid #fbbf24; color: #fef3c7;
+    font-size: 11px; font-weight: bold; padding: 1px 7px; border-radius: 999px;
+  }
+  .kaizuka-title-txt { font-size: 14px; font-weight: bold; color: #fde68a; }
+  .kaizuka-sub-txt { font-size: 11px; color: #d6d3d1; margin-top: 3px; }
+  .kaizuka-prog-wrap {
+    height: 6px; background: #292524; border-radius: 999px; overflow: hidden;
+    margin-top: 5px; border: 1px solid #44403c;
+  }
+  .kaizuka-prog-bar {
+    height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); width: 0%;
+  }
+
+  .shop-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  }
+  .shop-card {
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: rgba(41, 37, 36, 0.85); border: 1px solid #57534e; border-radius: 10px;
+    padding: 8px 9px; font-family: sans-serif; gap: 6px;
+  }
+  .shop-card.shop-card-wide {
+    grid-column: 1 / -1; flex-direction: row; align-items: center;
+  }
+  .shop-card-head { font-size: 12.5px; font-weight: bold; color: #fde68a; line-height: 1.3; }
+  .shop-card-lv { font-size: 11px; color: #fcd34d; font-weight: normal; }
+  .shop-card-desc { font-size: 11px; color: #d6d3d1; line-height: 1.35; margin-top: 2px; }
   .shop-btn {
     background: #b45309; border: 1px solid #fbbf24; color: #fff; border-radius: 8px;
-    padding: 6px 12px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
+    padding: 6px 8px; font-size: 11.5px; font-weight: bold; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   }
+  .shop-btn img { width: 14px; height: 14px; object-fit: contain; }
   .shop-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
   .mura-card {
     background: rgba(41, 37, 36, 0.8); border-left: 4px solid #d97706;
-    border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; font-family: sans-serif;
+    border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-family: sans-serif;
   }
-  .mura-card.locked { opacity: 0.5; border-left-color: #57534e; }
+  .mura-card.locked { opacity: 0.55; border-left-color: #57534e; }
   .mura-card.hub-mura { border-right: 2px solid rgba(56, 189, 248, 0.55); }
 
   .region-box {
     background: rgba(28, 25, 23, 0.75); border: 1px solid rgba(251, 191, 36, 0.35);
-    border-radius: 10px; padding: 10px; margin-bottom: 12px; font-family: sans-serif;
+    border-radius: 10px; padding: 10px; margin-bottom: 10px; font-family: sans-serif;
   }
-  .region-card {
-    background: rgba(41, 37, 36, 0.82); border: 1px solid #57534e;
-    border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;
+  .region-accordion {
+    background: rgba(41, 37, 36, 0.85); border: 1px solid #57534e;
+    border-radius: 9px; margin-bottom: 7px; overflow: hidden;
   }
-  .region-card.conquered {
-    border-color: #fbbf24; background: rgba(120, 53, 15, 0.28);
+  .region-accordion.conquered {
+    border-color: #fbbf24; background: rgba(120, 53, 15, 0.25);
   }
+  .region-acc-header {
+    width: 100%; background: transparent; border: none; color: inherit;
+    padding: 9px 10px; cursor: pointer; text-align: left; font-family: sans-serif;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .region-acc-header:hover { background: rgba(255, 255, 255, 0.04); }
+  .region-acc-top {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%;
+  }
+  .region-acc-bonus {
+    font-size: 11px; color: #7dd3fc;
+  }
+  .region-acc-body {
+    padding: 0 9px 9px; border-top: 1px solid rgba(120, 113, 108, 0.35);
+  }
+  .region-acc-body.hidden { display: none; }
   .region-badge {
     display: inline-block; font-size: 11px; font-weight: bold; padding: 1px 6px;
     border-radius: 999px; margin-left: 6px;
@@ -504,7 +561,7 @@
       <div class="hud-controls-row">
         <button type="button" class="hud-mini-btn" id="hudDoguSwitchBtn">土偶</button>
         <button type="button" class="hud-mini-btn" id="speedToggleBtn">速度×1</button>
-        <button type="button" class="hud-mini-btn" id="hudPauseBtn">＝停止</button>
+        <button type="button" class="hud-mini-btn" id="hudPauseBtn" aria-label="一時停止">⏸</button>
       </div>
     </div>
   </div>
@@ -619,15 +676,31 @@
     <h2 id="regConqName" style="margin-top:4px;">〇〇地方 全ムラ制覇！</h2>
     <div id="regConqSubtitle" style="font-size:14px;font-weight:bold;color:#fde68a;font-family:sans-serif;margin-bottom:10px;"></div>
     <p id="regConqDesc" style="font-size:13px;line-height:1.65;color:#f5f5f4;font-family:sans-serif;text-align:left;background:rgba(12,10,9,0.62);border:1px solid rgba(251,191,36,0.4);padding:12px;border-radius:10px;"></p>
-    <div style="font-size:11px;color:#7dd3fc;font-family:sans-serif;margin-top:8px;">✓ 縄文ムラ図鑑の「地方制覇コレクション」に登録されました</div>
+    <div id="regConqBonus" style="font-size:12px;font-weight:bold;color:#fde047;font-family:sans-serif;margin-top:8px;"></div>
+    <div style="font-size:11px;color:#7dd3fc;font-family:sans-serif;margin-top:6px;">✓ 縄文ムラ図鑑の「地方制覇コレクション」に登録されました</div>
     <button type="button" class="btn-primary" id="closeRegionConquestBtn" style="margin-top:10px;">旅を続ける</button>
   </div>
 </div>
 
 <div id="shopScreen" class="overlay hidden">
   <div class="modal-card">
-    <h2>マイ貝塚（強化）（累計貝殻: <span id="shopShells">0</span>枚）</h2>
-    <div id="shopList"></div>
+    <h2 style="margin-bottom:8px;">マイ貝塚（所持貝殻: <span id="shopShells">0</span>枚）</h2>
+    <div id="kaizukaHero" class="kaizuka-hero">
+      <div class="kaizuka-hero-top">
+        <div class="kaizuka-canvas-wrap">
+          <canvas id="kaizukaCanvas" width="92" height="68"></canvas>
+        </div>
+        <div class="kaizuka-info">
+          <div class="kaizuka-lv-row">
+            <span class="kaizuka-lv-badge" id="kaizukaLvBadge">Lv.1</span>
+            <span class="kaizuka-title-txt" id="kaizukaTitleText">小さな貝だまり</span>
+          </div>
+          <div class="kaizuka-sub-txt" id="kaizukaNextText">累積貝殻: 0枚（次のLvまであと 100枚）</div>
+          <div class="kaizuka-prog-wrap"><div class="kaizuka-prog-bar" id="kaizukaProgBar"></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="shopList" class="shop-grid"></div>
     <div style="text-align:center;margin-top:12px;">
       <button type="button" class="btn-secondary" id="closeShopBtn">閉じる</button>
     </div>
@@ -641,7 +714,6 @@
       <button type="button" class="btn-secondary" id="closeMuraTopBtn" style="margin:0;padding:6px 12px;">✕ 閉じる</button>
     </div>
     <div id="regionConquestBox" class="region-box"></div>
-    <div id="muraList"></div>
     <div style="text-align:center;margin-top:12px;">
       <button type="button" class="btn-secondary" id="closeMuraBtn">タイトルへ戻る</button>
     </div>

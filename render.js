@@ -196,7 +196,7 @@ window.JomonRender = (() => {
 
     if (p.weapons.doki > 0) {
       const isEvo = state.evolutions.has('evo_doki');
-      const cnt = isEvo ? 6 : Math.min(5, p.weapons.doki);
+      const cnt = isEvo ? 6 : Math.min(6, p.weapons.doki);
       const rad = isEvo ? 115 : 76 + p.weapons.doki * 6;
       for (let i = 0; i < cnt; i++) {
         const a = p.timers.dokiAngle + (Math.PI * 2 / cnt) * i;

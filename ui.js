@@ -3,8 +3,8 @@
 // =========================================================================
 window.JomonUI = (() => {
   const {
-    WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE,
-    getMuraGroupRegion,
+    WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
+    getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel,
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
   } = window.JomonData;
   const Audio = window.JomonAudio;
@@ -139,9 +139,14 @@ window.JomonUI = (() => {
     Audio.seMuraFound();
     showMajorCutin('REGION CONQUERED', `【${regionName}地方】全ムラ制覇！`, lore.title, false, 3400);
 
+    const regBonus = REGION_BONUSES[regionName];
     document.getElementById('regConqName').textContent = `${regionName}地方 全ムラ制覇！`;
     document.getElementById('regConqSubtitle').textContent = lore.title;
     document.getElementById('regConqDesc').textContent = lore.desc;
+    const bonusEl = document.getElementById('regConqBonus');
+    if (bonusEl) {
+      bonusEl.textContent = regBonus ? `🎁 制覇ボーナス：${regBonus.label} 解放！` : '';
+    }
 
     const modal = document.getElementById('regionConquestScreen');
     const closeBtn = document.getElementById('closeRegionConquestBtn');
@@ -285,42 +290,134 @@ window.JomonUI = (() => {
     registerKbChoices([btn]);
   }
 
+  const KAIZUKA_TIERS = [
+    { lv: 1, min: 0, title: '小さな貝だまり' },
+    { lv: 2, min: 100, title: '浜辺の貝塚' },
+    { lv: 3, min: 300, title: '潮風の小山' },
+    { lv: 4, min: 600, title: '集落の恵み塚' },
+    { lv: 5, min: 1000, title: '豊かな白貝の丘' },
+    { lv: 6, min: 2000, title: '海幸山幸の大塚' },
+    { lv: 7, min: 3500, title: '列島屈指の貝塚' },
+    { lv: 8, min: 6000, title: '千年を刻む聖塚' },
+    { lv: 9, min: 10000, title: '神話の白亜山' },
+    { lv: 10, min: 15000, title: '伝説の大貝塚' }
+  ];
+
+  function getKaizukaInfo(totalShells) {
+    let cur = KAIZUKA_TIERS[0];
+    let next = KAIZUKA_TIERS[1];
+    for (let i = 0; i < KAIZUKA_TIERS.length; i++) {
+      if (totalShells >= KAIZUKA_TIERS[i].min) {
+        cur = KAIZUKA_TIERS[i];
+        next = KAIZUKA_TIERS[i + 1] || null;
+      }
+    }
+    const progress = next
+      ? Math.max(0, Math.min(1, (totalShells - cur.min) / (next.min - cur.min)))
+      : 1;
+    return { lv: cur.lv, title: cur.title, total: totalShells, nextMin: next ? next.min : null, progress };
+  }
+
+  function renderKaizukaVisual(lv) {
+    const c = document.getElementById('kaizukaCanvas');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    const w = c.width, h = c.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // 地面
+    ctx.fillStyle = '#3f2e21';
+    ctx.fillRect(0, h - 14, w, 14);
+    ctx.fillStyle = '#4d7c0f';
+    ctx.fillRect(0, h - 16, w, 3);
+
+    // 貝塚の土盛り（レベルで高さ・幅が成長）
+    const moundW = 30 + lv * 5.2;
+    const moundH = 8 + lv * 3.0;
+    ctx.fillStyle = '#786858';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, h - 13, moundW / 2, moundH, 0, Math.PI, 0);
+    ctx.fill();
+
+    // 奥の住居や土器（成長に応じて追加）
+    if (lv >= 5) drawEntity(ctx, 'hut', 18, h - 22, 24, { shadow: false });
+    if (lv >= 7) drawEntity(ctx, 'hut', w - 18, h - 22, 24, { shadow: false });
+    if (lv >= 3) drawEntity(ctx, 'doki', w - 16, h - 18, 16, { shadow: false });
+    if (lv >= 8) drawEntity(ctx, 'dogu_shakoki', 16, h - 18, 18, { shadow: false });
+    if (lv >= 10) drawEntity(ctx, 'fire', w / 2, h - 16 - moundH, 16, { shadow: false });
+
+    // 貝殻をピラミッド状に積み上げる
+    const rows = Math.min(4, 1 + Math.floor((lv + 1) / 3));
+    for (let r = 0; r < rows; r++) {
+      const cntInRow = Math.max(1, (rows - r) + Math.floor(lv / 3));
+      const spacing = 11;
+      const startX = w / 2 - ((cntInRow - 1) * spacing) / 2;
+      const sy = h - 17 - r * 8;
+      for (let i = 0; i < cntInRow; i++) {
+        drawEntity(ctx, 'shell', startX + i * spacing, sy, 13, { shadow: false });
+      }
+    }
+  }
+
   function renderShop() {
     document.getElementById('shopShells').textContent = saveData.shells;
+    const totalCumul = Math.max(saveData.totalDeposited || 0, saveData.shells || 0);
+    const kInfo = getKaizukaInfo(totalCumul);
+    const lvBadge = document.getElementById('kaizukaLvBadge');
+    const titleTxt = document.getElementById('kaizukaTitleText');
+    const nextTxt = document.getElementById('kaizukaNextText');
+    const progBar = document.getElementById('kaizukaProgBar');
+    if (lvBadge) lvBadge.textContent = `Lv.${kInfo.lv}`;
+    if (titleTxt) titleTxt.textContent = kInfo.title;
+    if (nextTxt) {
+      nextTxt.textContent = kInfo.nextMin
+        ? `累積貝殻: ${kInfo.total.toLocaleString()}枚（次Lvまで ${Math.max(0, kInfo.nextMin - kInfo.total).toLocaleString()}枚）`
+        : `累積貝殻: ${kInfo.total.toLocaleString()}枚（最大Lv到達！）`;
+    }
+    if (progBar) progBar.style.width = `${Math.round(kInfo.progress * 100)}%`;
+    renderKaizukaVisual(kInfo.lv);
+
     const list = document.getElementById('shopList');
     list.innerHTML = '';
 
     const items = [
-      { key: 'atk', name: '黒曜石の加工技術（攻撃力）', lv: saveData.upgrades.atk || 0, max: 10, cost: (lv) => 15 + lv * 12, desc: '全攻撃力 +15% / Lv' },
-      { key: 'hp', name: '堅牢な竪穴と体力鍛錬（最大HP）', lv: saveData.upgrades.hp || 0, max: 10, cost: (lv) => 15 + lv * 10, desc: '最大HP +20 / Lv' },
-      { key: 'spd', name: '健脚のワラジ（移動速度）', lv: saveData.upgrades.spd || 0, max: 8, cost: (lv) => 15 + lv * 12, desc: '移動速度 +2.5% / Lv' },
-      { key: 'mag', name: '集落の呼び声（回収範囲）', lv: saveData.upgrades.mag || 0, max: 8, cost: (lv) => 12 + lv * 10, desc: 'ドングリ・貝殻の吸引範囲 +12% / Lv' },
-      { key: 'rerollLv', name: '長老の占い（レベルアップ引き直し）', lv: saveData.rerollLv || 0, max: 5, cost: (lv) => 25 + lv * 20, desc: '1回の旅で知恵の候補を引き直せる回数 +1 / Lv' },
-      { key: 'banishLv', name: '禁足地の封印（不要な知恵を除外）', lv: saveData.banishLv || 0, max: 5, cost: (lv) => 30 + lv * 25, desc: '1回の旅で不要な知恵を封印できる回数 +1 / Lv' },
-      { key: 'reviveLv', name: '祖霊の火種（旅の途中での復活）', lv: saveData.reviveLv || 0, max: 3, cost: (lv) => 50 + lv * 45, desc: '倒れた際にHP60%で復活できる回数 +1 / Lv' }
+      { key: 'atk', name: '攻撃力強化', lv: saveData.upgrades.atk || 0, max: 10, cost: (lv) => 50 + lv * 100, desc: '全攻撃力 +15%/Lv' },
+      { key: 'hp', name: '最大HP強化', lv: saveData.upgrades.hp || 0, max: 10, cost: (lv) => 50 + lv * 100, desc: '最大HP +20/Lv' },
+      { key: 'spd', name: '移動速度強化', lv: saveData.upgrades.spd || 0, max: 8, cost: (lv) => 50 + lv * 100, desc: '移動速度 +2.5%/Lv' },
+      { key: 'mag', name: '回収範囲強化', lv: saveData.upgrades.mag || 0, max: 8, cost: (lv) => 50 + lv * 100, desc: '吸引範囲 +12%/Lv' },
+      { key: 'rerollLv', name: '能力振り直し', lv: saveData.rerollLv || 0, max: 5, cost: (lv) => 500 + lv * 500, desc: '引き直し +1回/Lv' },
+      { key: 'banishLv', name: '禁則（封印）', lv: saveData.banishLv || 0, max: 5, cost: (lv) => 1000 + lv * 1000, desc: '候補除外 +1回/Lv' },
+      { key: 'reviveLv', name: '祖霊の復活', lv: Math.min(1, saveData.reviveLv || 0), max: 1, cost: () => 5000, desc: 'HP60%で復活（最大1回）', wide: true }
     ];
 
+    const shellImgUrl = ASSETS.shell ? ASSETS.shell.url : '';
     items.forEach(it => {
       const isMax = it.lv >= it.max;
       const cost = isMax ? 0 : it.cost(it.lv);
-      const row = document.createElement('div');
-      row.className = 'shop-row';
-      row.innerHTML = `<div><div style="font-size:14px;font-weight:bold;color:#fde68a;">${it.name} (Lv.${it.lv}/${it.max})</div><div style="font-size:12px;color:#d6d3d1;">${it.desc}</div></div>`;
+      const card = document.createElement('div');
+      card.className = 'shop-card' + (it.wide ? ' shop-card-wide' : '');
+      card.innerHTML =
+        `<div>` +
+          `<div class="shop-card-head">${it.name} <span class="shop-card-lv">Lv.${it.lv}/${it.max}</span></div>` +
+          `<div class="shop-card-desc">${it.desc}</div>` +
+        `</div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'shop-btn';
-      btn.textContent = isMax ? 'MAX' : `${cost}貝殻`;
+      btn.innerHTML = isMax
+        ? 'MAX'
+        : `${shellImgUrl ? `<img src="${shellImgUrl}" alt="">` : ''}${cost.toLocaleString()}`;
       btn.disabled = isMax || saveData.shells < cost;
       btn.onclick = () => {
         saveData.shells -= cost;
         if (it.key === 'rerollLv') saveData.rerollLv = it.lv + 1;
         else if (it.key === 'banishLv') saveData.banishLv = it.lv + 1;
-        else if (it.key === 'reviveLv') saveData.reviveLv = it.lv + 1;
+        else if (it.key === 'reviveLv') saveData.reviveLv = 1;
         else saveData.upgrades[it.key] = it.lv + 1;
         save(); Audio.sePickup(true); renderShop();
       };
-      row.appendChild(btn);
-      list.appendChild(row);
+      card.appendChild(btn);
+      list.appendChild(card);
     });
   }
 
@@ -329,39 +426,65 @@ window.JomonUI = (() => {
     document.getElementById('muraBookTotal').textContent = MURAS.length;
 
     const regBox = document.getElementById('regionConquestBox');
-    regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fbbf24;margin-bottom:8px;">🏆 地方制覇コレクション（${saveData.conqueredRegions.length} / ${REGION_ORDER.length} 地方）</div>`;
+    const conqueredCount = REGION_ORDER.filter(r => isRegionConquered(r)).length;
+    regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fbbf24;margin-bottom:8px;">🏆 地方別ムラ図鑑 ＆ 制覇ボーナス（${conqueredCount} / ${REGION_ORDER.length} 地方）</div>`;
 
-    REGION_ORDER.forEach(regName => {
+    REGION_ORDER.forEach((regName, idx) => {
       const regMuras = MURAS.filter(m => getMuraGroupRegion(m) === regName);
       const foundCnt = regMuras.filter(m => saveData.discoveredMuras.includes(m.id)).length;
-      const isConquered = saveData.conqueredRegions.includes(regName) || (regMuras.length > 0 && foundCnt >= regMuras.length);
+      const isConquered = isRegionConquered(regName);
       const lore = REGION_LORE[regName] || { title: `${regName}の縄文文化`, desc: '' };
+      const bonus = REGION_BONUSES[regName];
 
-      const card = document.createElement('div');
-      card.className = 'region-card' + (isConquered ? ' conquered' : '');
-      card.innerHTML =
-        `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
-          `<span style="font-size:13px;font-weight:bold;color:${isConquered ? '#fde68a' : '#e7e5e4'};">${regName}地方</span>` +
+      const acc = document.createElement('div');
+      acc.className = 'region-accordion' + (isConquered ? ' conquered' : '');
+
+      const header = document.createElement('button');
+      header.type = 'button';
+      header.className = 'region-acc-header';
+      const arrow = document.createElement('span');
+      arrow.style.cssText = 'font-size:11px;color:#a8a29e;margin-right:4px;';
+      arrow.textContent = idx === 0 ? '▼' : '▶';
+
+      header.innerHTML =
+        `<div class="region-acc-top">` +
+          `<span style="font-size:13.5px;font-weight:bold;color:${isConquered ? '#fde68a' : '#e7e5e4'};">${regName}地方</span>` +
           `<span class="region-badge ${isConquered ? 'done' : 'todo'}">${isConquered ? '制覇済' : `${foundCnt}/${regMuras.length}`}</span>` +
         `</div>` +
-        (isConquered
-          ? `<div style="font-size:12px;font-weight:bold;color:#7dd3fc;margin-top:4px;">${lore.title}</div>` +
-            `<div style="font-size:12px;color:#e7e5e4;line-height:1.5;margin-top:2px;">${lore.desc}</div>`
-          : `<div style="font-size:11.5px;color:#a8a29e;margin-top:3px;">未制覇（残り ${Math.max(0, regMuras.length - foundCnt)} 遺跡で地域解説が解放）</div>`);
-      regBox.appendChild(card);
-    });
+        (bonus
+          ? `<div class="region-acc-bonus">${isConquered ? '✓ 発動中：' : '制覇特典：'}${bonus.label}</div>`
+          : '');
+      header.querySelector('.region-acc-top span').prepend(arrow);
 
-    const list = document.getElementById('muraList');
-    list.innerHTML = '';
-    MURAS.forEach(m => {
-      const found = saveData.discoveredMuras.includes(m.id);
-      const isHub = REGIONAL_HUB_IDS.includes(m.id);
-      const card = document.createElement('div');
-      card.className = 'mura-card' + (found ? '' : ' locked') + (isHub ? ' hub-mura' : '');
-      card.innerHTML = found
-        ? `<div style="font-size:14px;font-weight:bold;color:#fde68a;">${m.name} <span style="font-size:11.5px;color:#a8a29e;">(${m.region})</span>${isHub ? ' <span style="font-size:11px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;line-height:1.5;">${m.desc}</div>`
-        : `<div style="font-size:13px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11.5px;">(${m.region})</span>${isHub ? ' <span style="font-size:11px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:11.5px;color:#78716c;margin-top:2px;">未発見のムラ（出現目安: ${m.appearSec}秒〜）</div>`;
-      list.appendChild(card);
+      const body = document.createElement('div');
+      body.className = 'region-acc-body' + (idx === 0 ? '' : ' hidden');
+
+      const loreHtml = isConquered
+        ? `<div style="font-size:12px;font-weight:bold;color:#7dd3fc;margin-top:8px;">${lore.title}</div>` +
+          `<div style="font-size:11.5px;color:#e7e5e4;line-height:1.5;margin:3px 0 8px;">${lore.desc}</div>`
+        : `<div style="font-size:11.5px;color:#a8a29e;margin:8px 0;">未制覇（残り ${Math.max(0, regMuras.length - foundCnt)} 遺跡発見で解説＆特典解放）</div>`;
+      body.innerHTML = loreHtml;
+
+      regMuras.forEach(m => {
+        const found = saveData.discoveredMuras.includes(m.id);
+        const isHub = REGIONAL_HUB_IDS.includes(m.id);
+        const card = document.createElement('div');
+        card.className = 'mura-card' + (found ? '' : ' locked') + (isHub ? ' hub-mura' : '');
+        card.innerHTML = found
+          ? `<div style="font-size:13px;font-weight:bold;color:#fde68a;">${m.name} <span style="font-size:11px;color:#a8a29e;">(${m.region})</span>${isHub ? ' <span style="font-size:10.5px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;line-height:1.45;">${m.desc}</div>`
+          : `<div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(${m.region})</span>${isHub ? ' <span style="font-size:10.5px;color:#7dd3fc;">[拠点]</span>' : ''}</div><div style="font-size:11px;color:#78716c;margin-top:2px;">未発見のムラ（出現目安: ${m.appearSec}秒〜）</div>`;
+        body.appendChild(card);
+      });
+
+      header.onclick = () => {
+        const isOpen = !body.classList.contains('hidden');
+        body.classList.toggle('hidden', isOpen);
+        arrow.textContent = isOpen ? '▶' : '▼';
+      };
+
+      acc.appendChild(header);
+      acc.appendChild(body);
+      regBox.appendChild(acc);
     });
   }
 
@@ -387,7 +510,7 @@ window.JomonUI = (() => {
 
       const hasCatalyst = !!(evoDef && state.runCharms && state.runCharms.has(evoDef.charm));
       const isEvoDone = !!(evoDef && state.evolutions && state.evolutions.has(evoDef.id));
-      const maxLv = wDef ? wDef.max : 5;
+      const maxLv = getEquipmentMaxLevel(id);
       const isEvoReady = !isEvoDone && hasCatalyst && lv >= maxLv;
 
       let cls = 'equip-slot filled' + (isGear ? ' gear' : '');
