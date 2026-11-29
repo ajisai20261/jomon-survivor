@@ -642,11 +642,11 @@ window.JomonUI = (() => {
     mctx.fillStyle = '#0a2239';
     mctx.fillRect(0, 0, mw, mh);
 
-    const step = isBig ? 2 : 3;
+    const step = isBig ? 1 : 2;
     for (let py = 0; py < mh; py += step) {
       for (let px = 0; px < mw; px += step) {
-        const nx = px / mw;
-        const ny = py / mh;
+        const nx = (px + step * 0.5) / mw;
+        const ny = (py + step * 0.5) / mh;
         const el = getElevation(nx, ny);
         if (el < sea) continue;
         if (isLate) {
