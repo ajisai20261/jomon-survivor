@@ -258,9 +258,10 @@ window.JomonWorld = (() => {
 
         if (!state.visitedMurasThisRun.has(m.id)) {
           state.visitedMurasThisRun.add(m.id);
+          const isTour = !!(state.diffConfig && state.diffConfig.isTourMode);
           const isNewDiscovery = !saveData.discoveredMuras.includes(m.id);
           let conqueredRegion = null;
-          if (isNewDiscovery) {
+          if (isNewDiscovery && !isTour) {
             saveData.discoveredMuras.push(m.id);
             save();
             state.newMurasThisRun++;
@@ -295,17 +296,23 @@ window.JomonWorld = (() => {
       const d = Math.hypot(p.x - lm.nx * WORLD_SIZE, p.y - lm.ny * WORLD_SIZE);
       if (d < 165) {
         state.visitedLandmarksThisRun.add(lm.id);
-        Audio.seMuraFound();
+        let bonusText = '';
         if (lm.kind === 'lake' || lm.kind === 'coast') {
-          p.hp = Math.min(p.maxHp, p.hp + 15);
-          if (callbacks.gainXp) callbacks.gainXp(8);
-          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！HP+15`, color: '#38bdf8', life: 1.4 });
+          p.hp = Math.min(p.maxHp, p.hp + 20);
+          if (callbacks.gainXp) callbacks.gainXp(20);
+          bonusText = 'EXP +20 ＆ HP +20 回復';
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！EXP+20`, color: '#38bdf8', life: 1.4 });
         } else {
-          p.shells += 8;
-          if (callbacks.gainXp) callbacks.gainXp(10);
-          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！貝殻+8`, color: '#fde047', life: 1.4 });
+          p.shells += 10;
+          if (callbacks.gainXp) callbacks.gainXp(20);
+          bonusText = 'EXP +20 ＆ 貝殻 +10枚';
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！EXP+20`, color: '#fde047', life: 1.4 });
         }
         state.effects.push({ type: 'ring', x: lm.nx * WORLD_SIZE, y: lm.ny * WORLD_SIZE, r: 120, color: '#7dd3fc', life: 0.65 });
+        if (callbacks.onLandmarkEvent) {
+          callbacks.onLandmarkEvent(lm, bonusText);
+        }
+        if (state.paused) return { nearShelter, aborted: true };
       }
     }
 

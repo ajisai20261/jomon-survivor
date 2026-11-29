@@ -477,6 +477,7 @@
 
   function damagePlayer(rawDmg, poisonSec = 0, poisonDps = 0) {
     const p = state.player;
+    if (state.diffConfig && state.diffConfig.isTourMode) return;
     if (p.invuln > 0) return;
     const armorCut = Math.min(0.60, (p.weapons.armor || 0) * 0.12);
     const charmCut = state.runCharms.has('dogu_fragment') ? 0.80 : 1.0;
@@ -526,6 +527,7 @@
     }
 
     const p = state.player;
+    const isTourMode = !!(state.diffConfig && state.diffConfig.isTourMode);
     state.elapsed += dt;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
     if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
@@ -593,7 +595,7 @@
       handleEraShift('縄文晩期', '厳冬と『病霊』が蔓延…土偶の祈りで生き抜け！');
     }
 
-    if (sec >= 180 && !state.rush180Done) {
+    if (!isTourMode && sec >= 180 && !state.rush180Done) {
       state.rush180Done = true; state.shake = 10;
       UI.showBanner('【大群襲来！】前方にイノシシ・シカの群れ！', 4200);
       const rushBase = p.lastMoveAng || 0;
@@ -608,24 +610,24 @@
       }
       for (const e of state.enemies) { if (e.isDeer) e.isStampeding = true; }
     }
-    if (sec >= 420 && !state.rush420Done) {
+    if (!isTourMode && sec >= 420 && !state.rush420Done) {
       state.rush420Done = true; state.shake = 12;
       UI.showBanner('【噴火前兆！】獣とシカの群れが殺到！', 4200);
       for (let i = 0; i < 42; i++) spawnEnemy(state, W, H, 2.1, false, (Math.PI * 2 / 42) * i);
       for (let i = 0; i < 20; i++) spawnEnemy(state, W, H, 2.1, false, (Math.PI * 2 / 20) * i + 0.14, 'deer');
       for (const e of state.enemies) { if (e.isDeer) e.isStampeding = true; }
     }
-    if (sec >= 600 && !state.rush600Done) {
+    if (!isTourMode && sec >= 600 && !state.rush600Done) {
       state.rush600Done = true; state.shake = 12;
       UI.showBanner('【百獣の狂乱！】四方から獣の大群が迫る！', 4200);
       for (let i = 0; i < 54; i++) spawnEnemy(state, W, H, 3.4, false, (Math.PI * 2 / 54) * i);
     }
-    if (sec >= 780 && !state.rush780Done) {
+    if (!isTourMode && sec >= 780 && !state.rush780Done) {
       state.rush780Done = true; state.shake = 14;
       UI.showBanner('【大包囲網！】猛獣と精霊の大群が迫る！', 4200);
       for (let i = 0; i < 64; i++) spawnEnemy(state, W, H, 4.6, false, (Math.PI * 2 / 64) * i);
     }
-    if (sec >= 920 && !state.rush920Done) {
+    if (!isTourMode && sec >= 920 && !state.rush920Done) {
       state.rush920Done = true; state.shake = 16;
       UI.showBanner('【最終総攻撃！】病霊と獣の群れが襲来！', 4500);
       for (let i = 0; i < 74; i++) spawnEnemy(state, W, H, 5.6, true, (Math.PI * 2 / 74) * i);
@@ -656,16 +658,17 @@
       }
     }
 
-    const isOnCanoe = p.canoeBuff > 0 || (canoeGearLv > 0 && inWater && !p.portableCanoeDepleted && p.portableCanoeFuel > 0);
+    const isOnCanoe = isTourMode || p.canoeBuff > 0 || (canoeGearLv > 0 && inWater && !p.portableCanoeDepleted && p.portableCanoeFuel > 0);
 
     const worldRes = World.updateWorldInteractions(state, dt, {
       gainXp,
       spawnPickup,
-      onMuraEvent: triggerMuraRandomEvent
+      onMuraEvent: triggerMuraRandomEvent,
+      onLandmarkEvent: openLandmarkDiscoveryModal
     });
     if (worldRes.aborted) return;
 
-    if (isAkahoya && !worldRes.nearShelter) {
+    if (!isTourMode && isAkahoya && !worldRes.nearShelter) {
       p.hp -= 5.5 * dt;
       if (p.hp <= 0) {
         if (!tryRevivePlayer()) { endGame(false); return; }
@@ -698,22 +701,26 @@
       if (vx < -0.05) p.facingLeft = true; else if (vx > 0.05) p.facingLeft = false;
       p.lastMoveAng = Math.atan2(vy, vx);
       p.walkTimer += dt * 7 * Math.max(0.45, analogMag);
-      let terrainMult = 1.0;
-      if (inDeepSea) terrainMult = isOnCanoe ? 1.42 : 0.52;
-      else if (inCoast) terrainMult = isOnCanoe ? 1.32 : 0.85;
+      let terrainMult = isTourMode ? 2.6 : 1.0;
+      if (!isTourMode) {
+        if (inDeepSea) terrainMult = isOnCanoe ? 1.42 : 0.52;
+        else if (inCoast) terrainMult = isOnCanoe ? 1.32 : 0.85;
+      } else if (inWater) {
+        terrainMult = 2.9;
+      }
       const bootsMult = 1 + (p.weapons.boots || 0) * 0.08;
       terrainMult *= miasmaSlow * bootsMult * analogMag;
       p.x = Math.max(400, Math.min(WORLD_SIZE - 400, p.x + (vx / vLen) * p.spd * terrainMult * dt));
       p.y = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + (vy / vLen) * p.spd * terrainMult * dt));
     } else { p.walkTimer = 0; }
 
-    if (state.bossIndex < DOGU_DEFS.length && !state.activeBoss) {
+    if (!isTourMode && state.bossIndex < DOGU_DEFS.length && !state.activeBoss) {
       const bDef = DOGU_DEFS[state.bossIndex];
       if (sec >= bDef.spawnAt) spawnSpiritBoss(state, bDef);
     }
 
     state.spawnTimer -= dt;
-    if (state.spawnTimer <= 0) {
+    if (!isTourMode && state.spawnTimer <= 0) {
       const diff = 1.15 + sec / 155;
       let interval = 1.35, batchCount = 1, maxCap = 16;
       if (sec >= 840) {
@@ -1211,12 +1218,64 @@
     }
   }
 
+  function openLandmarkDiscoveryModal(lm, bonusText = '') {
+    if (!state) return;
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    Audio.seMuraFound();
+
+    const kindLabels = {
+      mountain: '霊峰・名山',
+      volcano: '活火山',
+      lake: '聖なる湖',
+      coast: '翡翠の海岸',
+      caldera: '海底火山カルデラ',
+      strait: '大海峡'
+    };
+    const natKeyMap = {
+      mountain: 'landmark_nat_mountain',
+      volcano: 'landmark_nat_volcano',
+      lake: 'landmark_nat_lake',
+      coast: 'landmark_nat_jade_coast',
+      caldera: 'landmark_nat_caldera',
+      strait: 'landmark_nat_strait'
+    };
+
+    const modal = document.getElementById('discoveryScreen');
+    const kickerEl = modal.querySelector('div');
+    if (kickerEl) kickerEl.textContent = 'NATURAL LANDMARK';
+    document.getElementById('discMuraName').textContent = lm.name;
+    document.getElementById('discMuraRegion').textContent = `${kindLabels[lm.kind] || '名所'}${bonusText ? ` ｜ 🎁 ${bonusText}` : ''}`;
+    document.getElementById('discMuraDesc').textContent = lm.desc;
+
+    const imgKey = natKeyMap[lm.kind] || 'landmark_nat_mountain';
+    const imgUrl = (ASSETS[imgKey] && ASSETS[imgKey].url) ? ASSETS[imgKey].url : '';
+    const vis = document.getElementById('discMuraVisual');
+    vis.innerHTML = imgUrl ? `<img src="${imgUrl}" style="max-height:110px;max-width:200px;object-fit:contain;">` : '';
+
+    const closeBtn = document.getElementById('closeDiscoveryBtn');
+    closeBtn.onclick = () => {
+      if (kickerEl) kickerEl.textContent = 'NEW MURA DISCOVERED';
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      if (!state) return;
+      state.paused = false;
+      lastTime = performance.now();
+    };
+    modal.classList.remove('hidden');
+    UI.registerKbChoices([closeBtn]);
+  }
+
   function openDiscoveryModal(m, conqueredRegion = null) {
     state.paused = true;
     UI.clearMoveKeys();
     resetPointerStick();
     Audio.seMuraFound();
 
+    const modal = document.getElementById('discoveryScreen');
+    const kickerEl = modal.querySelector('div');
+    if (kickerEl) kickerEl.textContent = 'NEW MURA DISCOVERED';
     const hubTag = UI.REGIONAL_HUB_IDS.includes(m.id) ? '【新スタート拠点解放！】' : '';
     document.getElementById('discMuraName').textContent = m.name;
     document.getElementById('discMuraRegion').textContent = `${m.region} ${hubTag}`;
@@ -1226,7 +1285,6 @@
     const vis = document.getElementById('discMuraVisual');
     vis.innerHTML = imgUrl ? `<img src="${imgUrl}" style="max-height:92px;max-width:180px;object-fit:contain;">` : '';
 
-    const modal = document.getElementById('discoveryScreen');
     const closeBtn = document.getElementById('closeDiscoveryBtn');
     closeBtn.onclick = () => {
       modal.classList.add('hidden');
@@ -1702,18 +1760,21 @@
     resetPointerStick();
 
     const p = state.player;
+    const isTourMode = !!(state.diffConfig && state.diffConfig.isTourMode);
     const sec = Math.floor(state.elapsed);
     const bc = Math.max(1000, Math.round(11000 - sec * 10));
-    saveData.shells += p.shells; saveData.totalDeposited += p.shells;
     let gotFirstDefeatBonus = false;
-    if (!cleared && !saveData.firstDefeatBonusGiven) {
-      saveData.firstDefeatBonusGiven = true;
-      saveData.shells += 500;
-      saveData.totalDeposited += 500;
-      gotFirstDefeatBonus = true;
+    if (!isTourMode) {
+      saveData.shells += p.shells; saveData.totalDeposited += p.shells;
+      if (!cleared && !saveData.firstDefeatBonusGiven) {
+        saveData.firstDefeatBonusGiven = true;
+        saveData.shells += 500;
+        saveData.totalDeposited += 500;
+        gotFirstDefeatBonus = true;
+      }
+      if (cleared) saveData.clearedOnce = true;
+      save();
     }
-    if (cleared) saveData.clearedOnce = true;
-    save();
 
     const newMuraCnt = state.newMurasThisRun;
     state = null;
@@ -1734,6 +1795,13 @@
         "鉛色の雪雲が割れ、西の海を渡ってきた人々から一握りの『籾（イネの種）』が手渡された。\n\n" +
         "自然と寄り添い、貝塚を築き、土偶に祈りを捧げた1万年の記憶は、\n" +
         "やがて水田に実る黄金色の稲穂へと受け継がれていく……。（完）";
+    } else if (isTourMode) {
+      endCanvas.classList.add('hidden');
+      document.getElementById('resultBadge').textContent = '観光モード';
+      document.getElementById('resultTitle').textContent = '列島探索をおつかれさまでした！';
+      document.getElementById('resultStory').textContent =
+        "観光モードでの日本列島探索を終えました。\n" +
+        "※ 観光モードでは獲得した貝殻・図鑑発見・クリア記録はセーブデータに保存されません。";
     } else {
       endCanvas.classList.add('hidden');
       document.getElementById('resultBadge').textContent = 'サバイバル記録';
