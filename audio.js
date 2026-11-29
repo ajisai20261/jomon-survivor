@@ -5,7 +5,7 @@ window.JomonAudio = (() => {
   let ctx = null;
   let masterGain = null;
   let noiseBuffer = null;
-  let muted = localStorage.getItem('jomon_muted') === '1';
+  let muted = localStorage.getItem('jomon_muted') !== '0';
   let bgmPlaying = false;
   let bgmTimer = null;
   let step = 0;
@@ -17,8 +17,8 @@ window.JomonAudio = (() => {
   let pickupCombo = 0;
   let lastPickupTime = 0;
 
-  const EXT_BGM_VOL = 0.52;
-  const MASTER_SE_VOL = 0.85;
+  const EXT_BGM_VOL = 0.36;
+  const MASTER_SE_VOL = 0.60;
 
   const extBgmTracks = {};
   const extBgmReady = {};
