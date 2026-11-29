@@ -1219,7 +1219,7 @@
   }
 
   function openLandmarkDiscoveryModal(lm, bonusText = '') {
-    if (!state) return;
+    if (!state || isAnyModalOpen()) return;
     state.paused = true;
     UI.clearMoveKeys();
     resetPointerStick();

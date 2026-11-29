@@ -210,6 +210,7 @@ window.JomonWorld = (() => {
             p.hp = Math.min(p.maxHp, p.hp + 20);
             if (callbacks.gainXp) callbacks.gainXp(6);
             state.effects.push({ type: 'dmg', x: g.wx, y: g.wy - 20, text: 'クリの実収穫！HP+20', color: '#84cc16', life: 1.2 });
+            if (state.paused) return { nearShelter: false, aborted: true };
           } else if (g.type === 'obsidian') {
             gimmickCooldowns.set(g.key, sec + 60); Audio.seGimmick('obsidian');
             p.obsidianBuff = 25;
@@ -248,9 +249,10 @@ window.JomonWorld = (() => {
       }
     }
 
+    const isTour = !!(state.diffConfig && state.diffConfig.isTourMode);
     let nearShelter = false;
     for (const m of MURAS) {
-      if (!isMuraActive(m, sec)) continue;
+      if (!isMuraActive(m, sec, isTour)) continue;
       const d = Math.hypot(p.x - m.nx * WORLD_SIZE, p.y - m.ny * WORLD_SIZE);
       if (d < 150) {
         nearShelter = true;
@@ -470,9 +472,10 @@ window.JomonWorld = (() => {
       }
     }
 
+    const isTour = !!(state.diffConfig && state.diffConfig.isTourMode);
     let nearestUnvisited = null, bestUnvisitedDist = Infinity;
     for (const m of MURAS) {
-      const mState = getMuraState(m, sec);
+      const mState = getMuraState(m, sec, isTour);
       if (mState === 'hidden') continue;
       const mx = m.nx * WORLD_SIZE, my = m.ny * WORLD_SIZE;
       const found = saveData.discoveredMuras.includes(m.id);

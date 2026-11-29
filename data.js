@@ -447,7 +447,8 @@ window.JomonData = (() => {
     return null;
   }
 
-  function getMuraState(mura, sec) {
+  function getMuraState(mura, sec, isTourMode = false) {
+    if (isTourMode) return 'active';
     const startSec = Math.max(0, (mura.appearSec || 0) - 50);
     if (startSec > 0 && sec >= startSec - 120 && sec < startSec) return 'omen';
     if (sec < startSec) return 'hidden';
@@ -455,8 +456,8 @@ window.JomonData = (() => {
     return 'active';
   }
 
-  function isMuraActive(mura, sec) {
-    return getMuraState(mura, sec) === 'active';
+  function isMuraActive(mura, sec, isTourMode = false) {
+    return getMuraState(mura, sec, isTourMode) === 'active';
   }
 
   function isRegionConquered(regName) {

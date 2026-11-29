@@ -693,8 +693,9 @@ window.JomonUI = (() => {
     }
 
     const rScale = isBig ? (mw / 112) * 0.72 : 1.0;
+    const isTour = !!(state.diffConfig && state.diffConfig.isTourMode);
     for (const m of MURAS) {
-      const mState = getMuraState(m, sec);
+      const mState = getMuraState(m, sec, isTour);
       if (mState === 'hidden') continue;
       const mx = m.nx * mw, my = m.ny * mh;
       const found = saveData.discoveredMuras.includes(m.id);
