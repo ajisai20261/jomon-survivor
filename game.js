@@ -914,7 +914,8 @@
       }
 
       if (e.isBoss) {
-        updateBossBehavior(state, e, dt);
+        updateBossBehavior(state, e, dt, damagePlayer);
+        if (!state) return;
       } else if (e.isRaider) {
         const ang = Math.atan2(p.y - e.y, p.x - e.x);
         const isArcher = e.sprite === 'raider_girl';

@@ -250,7 +250,10 @@ window.JomonEntities = (() => {
       size: 108, xpVal: 25, shellChance: 1.0,
       kbResist: 0.96, kbX: 0, kbY: 0, hitStun: 0,
       isBoss: true, isElite: true, facingLeft: false, flashTimer: 0,
-      bossTimer: 2.2, bossPhase: 'chase', chargeTimer: 0, chargeAng: 0
+      bossTimer: 1.8, bossPhase: 'chase', chargeTimer: 0, chargeAng: 0,
+      comboLeft: 0, burstLeft: 0, burstCd: 0, spiralPhase: 0,
+      orbitDir: Math.random() < 0.5 ? 1 : -1,
+      pendingAoes: [], pendingLasers: []
     };
     state.enemies.push(boss);
     state.activeBoss = boss;
@@ -381,75 +384,345 @@ window.JomonEntities = (() => {
     }
   }
 
-  function updateBossBehavior(state, e, dt) {
+  function distPointToSeg(px, py, x1, y1, x2, y2) {
+    const vx = x2 - x1, vy = y2 - y1;
+    const lenSq = vx * vx + vy * vy;
+    if (lenSq <= 0.0001) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
+    return Math.hypot(px - (x1 + vx * t), py - (y1 + vy * t));
+  }
+
+  function updateBossBehavior(state, e, dt, damagePlayer) {
     const p = state.player;
     const dist = Math.hypot(p.x - e.x, p.y - e.y);
     const angToP = Math.atan2(p.y - e.y, p.x - e.x);
 
-    if (e.bossPhase === 'charging') {
-      e.x += Math.cos(e.chargeAng) * e.spd * 3.35 * dt;
-      e.y += Math.sin(e.chargeAng) * e.spd * 3.35 * dt;
-      e.facingLeft = Math.cos(e.chargeAng) < 0;
-      e.chargeTimer -= dt;
-      if (e.chargeTimer <= 0) {
-        e.bossPhase = 'chase';
-        e.bossTimer = 2.4 + Math.random() * 0.8;
-      }
-      return;
-    }
-
-    if (e.bossPhase === 'windup') {
-      e.chargeTimer -= dt;
-      if (e.chargeTimer <= 0) {
-        e.bossPhase = 'charging';
-        e.chargeTimer = 0.55;
-      }
-      return;
-    }
-
-    if (dist > 140) {
-      e.x += Math.cos(angToP) * e.spd * dt;
-      e.y += Math.sin(angToP) * e.spd * dt;
-      e.facingLeft = Math.cos(angToP) < 0;
-    }
-
-    e.bossTimer -= dt;
-    if (e.bossTimer <= 0) {
-      const roll = Math.random();
-      if (roll < 0.45) {
-        e.bossPhase = 'windup';
-        e.chargeAng = angToP;
-        e.chargeTimer = 0.65;
-        state.effects.push({
-          type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size,
-          life: 0.65, maxLife: 0.65
-        });
-      } else if (roll < 0.80) {
-        const ways = e.doguId === 'shakoki' ? 12 : 8;
-        for (let i = 0; i < ways; i++) {
-          const a = angToP + (Math.PI * 2 / ways) * i;
-          state.enemyProjectiles.push({
-            x: e.x, y: e.y,
-            vx: Math.cos(a) * 235, vy: Math.sin(a) * 235,
-            angle: a,
-            sprite: 'proj_stone',
-            r: 8, dmg: 14, color: '#f87171', life: 3.0
-          });
+    // ボスが設置した時限AoE（予兆円→爆発）の更新
+    if (e.pendingAoes && e.pendingAoes.length > 0) {
+      for (let i = e.pendingAoes.length - 1; i >= 0; i--) {
+        const aoe = e.pendingAoes[i];
+        aoe.timer -= dt;
+        if (aoe.timer <= 0) {
+          e.pendingAoes.splice(i, 1);
+          state.effects.push({ type: 'ring', x: aoe.x, y: aoe.y, r: aoe.r, color: aoe.color, life: 0.45 });
+          state.shake = Math.max(state.shake, 5);
+          if (Math.hypot(p.x - aoe.x, p.y - aoe.y) <= aoe.r + 10) {
+            if (typeof damagePlayer === 'function') damagePlayer(aoe.dmg || 15, 0, 0);
+            if (aoe.knockback) {
+              const ka = Math.atan2(p.y - aoe.y, p.x - aoe.x);
+              p.x = Math.max(400, Math.min(WORLD_SIZE - 400, p.x + Math.cos(ka) * aoe.knockback));
+              p.y = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + Math.sin(ka) * aoe.knockback));
+            }
+          }
         }
-        e.bossTimer = 2.8;
+      }
+    }
+
+    // ボスの予告線レーザーの更新
+    if (e.pendingLasers && e.pendingLasers.length > 0) {
+      for (let i = e.pendingLasers.length - 1; i >= 0; i--) {
+        const lz = e.pendingLasers[i];
+        lz.timer -= dt;
+        if (lz.timer <= 0) {
+          e.pendingLasers.splice(i, 1);
+          state.effects.push({ type: 'laser', x1: lz.x1, y1: lz.y1, x2: lz.x2, y2: lz.y2, life: 0.35 });
+          state.shake = Math.max(state.shake, 7);
+          if (distPointToSeg(p.x, p.y, lz.x1, lz.y1, lz.x2, lz.y2) <= 20) {
+            if (typeof damagePlayer === 'function') damagePlayer(lz.dmg || 18, 0, 0);
+          }
+        }
+      }
+    }
+
+    // 1. イノシシ（boar）：高速連続突進＋石つぶて＋イノシシ召喚
+    if (e.doguId === 'boar') {
+      if (e.bossPhase === 'charging') {
+        e.x += Math.cos(e.chargeAng) * e.spd * 3.55 * dt;
+        e.y += Math.sin(e.chargeAng) * e.spd * 3.55 * dt;
+        e.facingLeft = Math.cos(e.chargeAng) < 0;
+        e.chargeTimer -= dt;
+        if (e.chargeTimer <= 0) {
+          if (e.comboLeft > 0) {
+            e.comboLeft--;
+            e.bossPhase = 'windup';
+            e.chargeAng = angToP;
+            e.chargeTimer = 0.42;
+            state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.42, maxLife: 0.42 });
+          } else {
+            e.bossPhase = 'chase';
+            e.bossTimer = 1.9 + Math.random() * 0.6;
+          }
+        }
+        return;
+      }
+      if (e.bossPhase === 'windup') {
+        e.chargeTimer -= dt;
+        if (e.chargeTimer <= 0) {
+          e.bossPhase = 'charging';
+          e.chargeTimer = 0.50;
+        }
+        return;
+      }
+      if (dist > 130) {
+        e.x += Math.cos(angToP) * e.spd * 1.12 * dt;
+        e.y += Math.sin(angToP) * e.spd * 1.12 * dt;
+        e.facingLeft = Math.cos(angToP) < 0;
+      }
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.58) {
+          e.bossPhase = 'windup';
+          e.chargeAng = angToP;
+          e.chargeTimer = 0.58;
+          e.comboLeft = Math.random() < 0.45 ? 1 : 0;
+          state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.58, maxLife: 0.58 });
+        } else if (roll < 0.84) {
+          for (let i = -2; i <= 2; i++) {
+            const a = angToP + i * 0.22;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 265, vy: Math.sin(a) * 265,
+              angle: a, sprite: 'proj_stone', r: 8, dmg: 13, color: '#fb923c', life: 2.5
+            });
+          }
+          e.bossTimer = 2.2;
+        } else {
+          for (let k = 0; k < 2; k++) {
+            const sa = angToP + (k === 0 ? -0.6 : 0.6);
+            state.enemies.push({
+              x: e.x + Math.cos(sa) * 55, y: e.y + Math.sin(sa) * 55,
+              hp: 40 + state.elapsed * 0.1, maxHp: 40 + state.elapsed * 0.1,
+              spd: 105, r: 16, sprite: 'boar', size: 50, xpVal: 1, shellChance: 0.18,
+              kbResist: 0.6, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, facingLeft: Math.cos(sa) < 0, flashTimer: 0
+            });
+          }
+          e.bossTimer = 2.5;
+        }
+      }
+      return;
+    }
+
+    // 2. ハート形土偶（heart）：突進せず中距離維持＋花びら弾幕＋大地波動＋自己回復＆召喚
+    if (e.doguId === 'heart') {
+      if (dist > 260) {
+        e.x += Math.cos(angToP) * e.spd * 0.85 * dt;
+        e.y += Math.sin(angToP) * e.spd * 0.85 * dt;
+      } else if (dist < 170) {
+        e.x -= Math.cos(angToP) * e.spd * 0.65 * dt;
+        e.y -= Math.sin(angToP) * e.spd * 0.65 * dt;
       } else {
-        for (let k = 0; k < 3; k++) {
-          const sa = angToP + (k - 1) * 0.6;
-          state.enemies.push({
-            x: e.x + Math.cos(sa) * 55, y: e.y + Math.sin(sa) * 55,
-            hp: 36 + state.elapsed * 0.1, maxHp: 36 + state.elapsed * 0.1,
-            spd: 108, r: 14, sprite: 'wolf', size: 46, xpVal: 1, shellChance: 0.15,
-            kbResist: 0.5, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
-            isBoss: false, isElite: false, facingLeft: Math.cos(sa) < 0, flashTimer: 0
+        const strafe = angToP + Math.PI * 0.5 * e.orbitDir;
+        e.x += Math.cos(strafe) * e.spd * 0.65 * dt;
+        e.y += Math.sin(strafe) * e.spd * 0.65 * dt;
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.42) {
+          for (let ring = 0; ring < 2; ring++) {
+            const ways = 6;
+            const spd = ring === 0 ? 185 : 240;
+            const offset = ring * (Math.PI / ways);
+            for (let i = 0; i < ways; i++) {
+              const a = angToP + offset + (Math.PI * 2 / ways) * i;
+              state.enemyProjectiles.push({
+                x: e.x, y: e.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                angle: a, r: 8, dmg: 13, color: '#4ade80', life: 3.4
+              });
+            }
+          }
+          e.bossTimer = 2.5;
+        } else if (roll < 0.76) {
+          const rAoe = 185;
+          state.effects.push({ type: 'boss_aoe', x: e.x, y: e.y, r: rAoe, color: '#4ade80', life: 0.85, maxLife: 0.85 });
+          e.pendingAoes.push({ x: e.x, y: e.y, r: rAoe, color: '#4ade80', timer: 0.85, dmg: 15, knockback: 90 });
+          e.bossTimer = 2.4;
+        } else {
+          const heal = Math.round(e.maxHp * 0.03);
+          e.hp = Math.min(e.maxHp, e.hp + heal);
+          state.effects.push({ type: 'dmg', x: e.x, y: e.y - 36, text: `大地の癒やし +${heal}`, color: '#4ade80', life: 1.0 });
+          for (let k = 0; k < 2; k++) {
+            const sa = angToP + (k === 0 ? -0.7 : 0.7);
+            const sp = k === 0 ? 'bear' : 'mamushi';
+            state.enemies.push({
+              x: e.x + Math.cos(sa) * 60, y: e.y + Math.sin(sa) * 60,
+              hp: sp === 'bear' ? 68 + state.elapsed * 0.12 : 28 + state.elapsed * 0.08,
+              maxHp: sp === 'bear' ? 68 + state.elapsed * 0.12 : 28 + state.elapsed * 0.08,
+              spd: sp === 'bear' ? 74 : 102, r: sp === 'bear' ? 22 : 13,
+              sprite: sp, size: sp === 'bear' ? 66 : 44, xpVal: 2, shellChance: 0.25,
+              kbResist: 0.5, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, facingLeft: Math.cos(sa) < 0, flashTimer: 0
+            });
+          }
+          e.bossTimer = 3.0;
+        }
+      }
+      return;
+    }
+
+    // 3. 貝輪の土偶（shell）：周囲を旋回＋スパイラル連射＋吹き飛ばし衝撃波
+    if (e.doguId === 'shell') {
+      const targetDist = 215;
+      const radialSpd = dist > targetDist + 25 ? 0.9 : (dist < targetDist - 25 ? -0.7 : 0);
+      const orbitAng = angToP + Math.PI * 0.5 * e.orbitDir;
+      const vx = Math.cos(angToP) * e.spd * radialSpd + Math.cos(orbitAng) * e.spd * 1.15;
+      const vy = Math.sin(angToP) * e.spd * radialSpd + Math.sin(orbitAng) * e.spd * 1.15;
+      e.x += vx * dt;
+      e.y += vy * dt;
+      e.facingLeft = vx < 0;
+
+      if (e.burstLeft > 0) {
+        e.burstCd -= dt;
+        if (e.burstCd <= 0) {
+          e.burstCd = 0.16;
+          e.burstLeft--;
+          e.spiralPhase += 0.42 * e.orbitDir;
+          for (let k = 0; k < 2; k++) {
+            const a = e.spiralPhase + Math.PI * k;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230,
+              angle: a, r: 8, dmg: 13, color: '#38bdf8', life: 3.1
+            });
+          }
+        }
+      }
+
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = Math.random();
+        if (dist < 175 || roll < 0.35) {
+          const rAoe = 205;
+          state.effects.push({ type: 'boss_aoe', x: e.x, y: e.y, r: rAoe, color: '#38bdf8', life: 0.72, maxLife: 0.72 });
+          e.pendingAoes.push({ x: e.x, y: e.y, r: rAoe, color: '#38bdf8', timer: 0.72, dmg: 15, knockback: 140 });
+          e.orbitDir *= -1;
+          e.bossTimer = 2.2;
+        } else if (roll < 0.80) {
+          e.spiralPhase = angToP;
+          e.burstLeft = 8;
+          e.burstCd = 0;
+          e.bossTimer = 2.7;
+        } else {
+          for (let k = 0; k < 2; k++) {
+            const sa = angToP + (k === 0 ? -0.8 : 0.8);
+            state.enemies.push({
+              x: e.x + Math.cos(sa) * 58, y: e.y + Math.sin(sa) * 58,
+              hp: 44 + state.elapsed * 0.1, maxHp: 44 + state.elapsed * 0.1,
+              spd: 98, r: 17, sprite: 'shark', size: 58, xpVal: 2, shellChance: 0.25,
+              kbResist: 0.5, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isShark: true, isMarine: true, facingLeft: Math.cos(sa) < 0, flashTimer: 0
+            });
+          }
+          e.bossTimer = 2.8;
+        }
+      }
+      return;
+    }
+
+    // 4. 火焔土器の霊（flame）：狙い撃ち4連火球＋足元爆発トラップ＋火焔リング
+    if (e.doguId === 'flame') {
+      if (dist > 220) {
+        e.x += Math.cos(angToP) * e.spd * 0.95 * dt;
+        e.y += Math.sin(angToP) * e.spd * 0.95 * dt;
+      } else if (dist < 140) {
+        e.x -= Math.cos(angToP) * e.spd * 0.5 * dt;
+        e.y -= Math.sin(angToP) * e.spd * 0.5 * dt;
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+
+      if (e.burstLeft > 0) {
+        e.burstCd -= dt;
+        if (e.burstCd <= 0) {
+          e.burstCd = 0.20;
+          e.burstLeft--;
+          state.enemyProjectiles.push({
+            x: e.x, y: e.y, vx: Math.cos(angToP) * 325, vy: Math.sin(angToP) * 325,
+            angle: angToP, r: 9, dmg: 15, color: '#f97316', life: 2.6
           });
         }
-        e.bossTimer = 3.2;
       }
+
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.42) {
+          e.burstLeft = 4;
+          e.burstCd = 0;
+          e.bossTimer = 2.1;
+        } else if (roll < 0.78) {
+          // プレイヤーの足元＋周囲2ヶ所に時限炎爆発を設置
+          for (let k = 0; k < 3; k++) {
+            const tx = k === 0 ? p.x : p.x + Math.cos(angToP + (k === 1 ? 1.2 : -1.2)) * 110;
+            const ty = k === 0 ? p.y : p.y + Math.sin(angToP + (k === 1 ? 1.2 : -1.2)) * 110;
+            state.effects.push({ type: 'boss_aoe', x: tx, y: ty, r: 82, color: '#f97316', life: 0.95, maxLife: 0.95 });
+            e.pendingAoes.push({ x: tx, y: ty, r: 82, color: '#f97316', timer: 0.95, dmg: 16, knockback: 45 });
+          }
+          e.bossTimer = 2.4;
+        } else {
+          const rAoe = 195;
+          state.effects.push({ type: 'boss_aoe', x: e.x, y: e.y, r: rAoe, color: '#ef4444', life: 0.85, maxLife: 0.85 });
+          e.pendingAoes.push({ x: e.x, y: e.y, r: rAoe, color: '#ef4444', timer: 0.85, dmg: 18, knockback: 100 });
+          e.bossTimer = 2.4;
+        }
+      }
+      return;
+    }
+
+    // 5. 遮光器土偶（shakoki）：瞬間移動ワープ＋予告線3連レーザー＋12方向星辰弾＋病霊召喚
+    if (e.doguId === 'shakoki') {
+      if (dist > 340) {
+        e.x += Math.cos(angToP) * e.spd * 0.75 * dt;
+        e.y += Math.sin(angToP) * e.spd * 0.75 * dt;
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.34) {
+          // ワープして直後にレーザー予告
+          state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.45, maxLife: 0.45 });
+          const warpAng = Math.random() * Math.PI * 2;
+          const warpDist = 230 + Math.random() * 60;
+          e.x = Math.max(500, Math.min(WORLD_SIZE - 500, p.x + Math.cos(warpAng) * warpDist));
+          e.y = Math.max(500, Math.min(WORLD_SIZE - 500, p.y + Math.sin(warpAng) * warpDist));
+          state.effects.push({ type: 'jomon_sigil', x: e.x, y: e.y, r: 95, theme: 'shakoki', color: '#e879f9', rot: 0, rotSpd: 3.0, life: 0.55, maxLife: 0.55 });
+          const newAng = Math.atan2(p.y - e.y, p.x - e.x);
+          for (let i = -1; i <= 1; i++) {
+            const la = newAng + i * 0.32;
+            const lx2 = e.x + Math.cos(la) * 480;
+            const ly2 = e.y + Math.sin(la) * 480;
+            state.effects.push({ type: 'boss_laser_warn', x1: e.x, y1: e.y, x2: lx2, y2: ly2, color: '#e879f9', life: 0.75, maxLife: 0.75 });
+            e.pendingLasers.push({ x1: e.x, y1: e.y, x2: lx2, y2: ly2, timer: 0.75, dmg: 18 });
+          }
+          e.bossTimer = 2.4;
+        } else if (roll < 0.74) {
+          const ways = 12;
+          for (let i = 0; i < ways; i++) {
+            const a = angToP + (Math.PI * 2 / ways) * i;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 245, vy: Math.sin(a) * 245,
+              angle: a, r: 8, dmg: 15, color: '#e879f9', life: 3.1
+            });
+          }
+          e.bossTimer = 2.2;
+        } else {
+          for (let k = 0; k < 2; k++) {
+            const sa = angToP + (k === 0 ? -0.75 : 0.75);
+            state.enemies.push({
+              x: e.x + Math.cos(sa) * 60, y: e.y + Math.sin(sa) * 60,
+              hp: 65 + state.elapsed * 0.1, maxHp: 65 + state.elapsed * 0.1,
+              spd: 96, r: 18, sprite: 'byorei', size: 56, xpVal: 3, shellChance: 0.32,
+              kbResist: 0.55, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isByorei: true, facingLeft: Math.cos(sa) < 0, flashTimer: 0
+            });
+          }
+          e.bossTimer = 2.8;
+        }
+      }
+      return;
     }
   }
 

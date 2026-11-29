@@ -574,6 +574,32 @@ window.JomonRender = (() => {
           }
         }
         ctx.restore();
+      } else if (ef.type === 'boss_aoe') {
+        const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.85));
+        const sx = ef.x - camX, sy = ef.y - camY;
+        const col = ef.color || '#ef4444';
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.arc(sx, sy, ef.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.16 + progress * 0.22;
+        ctx.beginPath(); ctx.arc(sx, sy, ef.r * Math.max(0.1, progress), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (ef.type === 'boss_laser_warn') {
+        const pulse = 0.45 + 0.4 * Math.sin((ef.life || 0) * 28);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.strokeStyle = ef.color || '#e879f9';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(ef.x1 - camX, ef.y1 - camY);
+        ctx.lineTo(ef.x2 - camX, ef.y2 - camY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
       } else if (ef.type === 'boss_aura') {
         const alpha = Math.max(0, Math.min(1, ef.life / (ef.maxLife || 0.85)));
         const sx = ef.x - camX, sy = ef.y - camY;
