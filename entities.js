@@ -250,7 +250,7 @@ window.JomonEntities = (() => {
       size: 108, xpVal: 25, shellChance: 1.0,
       kbResist: 0.96, kbX: 0, kbY: 0, hitStun: 0,
       isBoss: true, isElite: true, facingLeft: false, flashTimer: 0,
-      bossTimer: 1.8, bossPhase: 'chase', chargeTimer: 0, chargeAng: 0,
+      bossTimer: 0.45, bossFirstAction: true, bossPhase: 'chase', chargeTimer: 0, chargeAng: 0,
       comboLeft: 0, burstLeft: 0, burstCd: 0, spiralPhase: 0,
       orbitDir: Math.random() < 0.5 ? 1 : -1,
       pendingAoes: [], pendingLasers: []
@@ -470,13 +470,14 @@ window.JomonEntities = (() => {
       }
       e.bossTimer -= dt;
       if (e.bossTimer <= 0) {
-        const roll = Math.random();
+        const roll = e.bossFirstAction ? 0.1 : Math.random();
+        e.bossFirstAction = false;
         if (roll < 0.58) {
           e.bossPhase = 'windup';
           e.chargeAng = angToP;
-          e.chargeTimer = 0.58;
-          e.comboLeft = Math.random() < 0.45 ? 1 : 0;
-          state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.58, maxLife: 0.58 });
+          e.chargeTimer = 0.52;
+          e.comboLeft = Math.random() < 0.5 ? 1 : 0;
+          state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.52, maxLife: 0.52 });
         } else if (roll < 0.84) {
           for (let i = -2; i <= 2; i++) {
             const a = angToP + i * 0.22;
@@ -485,7 +486,7 @@ window.JomonEntities = (() => {
               angle: a, sprite: 'proj_stone', r: 8, dmg: 13, color: '#fb923c', life: 2.5
             });
           }
-          e.bossTimer = 2.2;
+          e.bossTimer = 1.6;
         } else {
           for (let k = 0; k < 2; k++) {
             const sa = angToP + (k === 0 ? -0.6 : 0.6);
@@ -497,7 +498,7 @@ window.JomonEntities = (() => {
               isBoss: false, isElite: false, facingLeft: Math.cos(sa) < 0, flashTimer: 0
             });
           }
-          e.bossTimer = 2.5;
+          e.bossTimer = 1.8;
         }
       }
       return;
@@ -520,8 +521,9 @@ window.JomonEntities = (() => {
 
       e.bossTimer -= dt;
       if (e.bossTimer <= 0) {
-        const roll = Math.random();
-        if (roll < 0.42) {
+        const roll = e.bossFirstAction ? 0.1 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.45) {
           for (let ring = 0; ring < 2; ring++) {
             const ways = 6;
             const spd = ring === 0 ? 185 : 240;
@@ -534,12 +536,12 @@ window.JomonEntities = (() => {
               });
             }
           }
-          e.bossTimer = 2.5;
-        } else if (roll < 0.76) {
+          e.bossTimer = 1.6;
+        } else if (roll < 0.78) {
           const rAoe = 185;
           state.effects.push({ type: 'boss_aoe', x: e.x, y: e.y, r: rAoe, color: '#4ade80', life: 0.85, maxLife: 0.85 });
           e.pendingAoes.push({ x: e.x, y: e.y, r: rAoe, color: '#4ade80', timer: 0.85, dmg: 15, knockback: 90 });
-          e.bossTimer = 2.4;
+          e.bossTimer = 1.7;
         } else {
           const heal = Math.round(e.maxHp * 0.03);
           e.hp = Math.min(e.maxHp, e.hp + heal);
@@ -557,7 +559,7 @@ window.JomonEntities = (() => {
               isBoss: false, isElite: false, facingLeft: Math.cos(sa) < 0, flashTimer: 0
             });
           }
-          e.bossTimer = 3.0;
+          e.bossTimer = 2.0;
         }
       }
       return;
@@ -568,8 +570,8 @@ window.JomonEntities = (() => {
       const targetDist = 215;
       const radialSpd = dist > targetDist + 25 ? 0.9 : (dist < targetDist - 25 ? -0.7 : 0);
       const orbitAng = angToP + Math.PI * 0.5 * e.orbitDir;
-      const vx = Math.cos(angToP) * e.spd * radialSpd + Math.cos(orbitAng) * e.spd * 1.15;
-      const vy = Math.sin(angToP) * e.spd * radialSpd + Math.sin(orbitAng) * e.spd * 1.15;
+      const vx = Math.cos(angToP) * e.spd * radialSpd + Math.cos(orbitAng) * e.spd * 1.45;
+      const vy = Math.sin(angToP) * e.spd * radialSpd + Math.sin(orbitAng) * e.spd * 1.45;
       e.x += vx * dt;
       e.y += vy * dt;
       e.facingLeft = vx < 0;
@@ -577,13 +579,13 @@ window.JomonEntities = (() => {
       if (e.burstLeft > 0) {
         e.burstCd -= dt;
         if (e.burstCd <= 0) {
-          e.burstCd = 0.16;
+          e.burstCd = 0.15;
           e.burstLeft--;
-          e.spiralPhase += 0.42 * e.orbitDir;
+          e.spiralPhase += 0.44 * e.orbitDir;
           for (let k = 0; k < 2; k++) {
             const a = e.spiralPhase + Math.PI * k;
             state.enemyProjectiles.push({
-              x: e.x, y: e.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230,
+              x: e.x, y: e.y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235,
               angle: a, r: 8, dmg: 13, color: '#38bdf8', life: 3.1
             });
           }
@@ -592,18 +594,19 @@ window.JomonEntities = (() => {
 
       e.bossTimer -= dt;
       if (e.bossTimer <= 0) {
-        const roll = Math.random();
+        const roll = e.bossFirstAction ? 0.5 : Math.random();
+        e.bossFirstAction = false;
         if (dist < 175 || roll < 0.35) {
           const rAoe = 205;
           state.effects.push({ type: 'boss_aoe', x: e.x, y: e.y, r: rAoe, color: '#38bdf8', life: 0.72, maxLife: 0.72 });
           e.pendingAoes.push({ x: e.x, y: e.y, r: rAoe, color: '#38bdf8', timer: 0.72, dmg: 15, knockback: 140 });
           e.orbitDir *= -1;
-          e.bossTimer = 2.2;
-        } else if (roll < 0.80) {
+          e.bossTimer = 1.6;
+        } else if (roll < 0.82) {
           e.spiralPhase = angToP;
           e.burstLeft = 8;
           e.burstCd = 0;
-          e.bossTimer = 2.7;
+          e.bossTimer = 1.9;
         } else {
           for (let k = 0; k < 2; k++) {
             const sa = angToP + (k === 0 ? -0.8 : 0.8);
@@ -615,7 +618,7 @@ window.JomonEntities = (() => {
               isBoss: false, isElite: false, isShark: true, isMarine: true, facingLeft: Math.cos(sa) < 0, flashTimer: 0
             });
           }
-          e.bossTimer = 2.8;
+          e.bossTimer = 2.0;
         }
       }
       return;
@@ -646,11 +649,12 @@ window.JomonEntities = (() => {
 
       e.bossTimer -= dt;
       if (e.bossTimer <= 0) {
-        const roll = Math.random();
+        const roll = e.bossFirstAction ? 0.55 : Math.random();
+        e.bossFirstAction = false;
         if (roll < 0.42) {
           e.burstLeft = 4;
           e.burstCd = 0;
-          e.bossTimer = 2.1;
+          e.bossTimer = 1.5;
         } else if (roll < 0.78) {
           // プレイヤーの足元＋周囲2ヶ所に時限炎爆発を設置
           for (let k = 0; k < 3; k++) {
@@ -659,12 +663,12 @@ window.JomonEntities = (() => {
             state.effects.push({ type: 'boss_aoe', x: tx, y: ty, r: 82, color: '#f97316', life: 0.95, maxLife: 0.95 });
             e.pendingAoes.push({ x: tx, y: ty, r: 82, color: '#f97316', timer: 0.95, dmg: 16, knockback: 45 });
           }
-          e.bossTimer = 2.4;
+          e.bossTimer = 1.75;
         } else {
           const rAoe = 195;
           state.effects.push({ type: 'boss_aoe', x: e.x, y: e.y, r: rAoe, color: '#ef4444', life: 0.85, maxLife: 0.85 });
           e.pendingAoes.push({ x: e.x, y: e.y, r: rAoe, color: '#ef4444', timer: 0.85, dmg: 18, knockback: 100 });
-          e.bossTimer = 2.4;
+          e.bossTimer = 1.75;
         }
       }
       return;
@@ -680,8 +684,9 @@ window.JomonEntities = (() => {
 
       e.bossTimer -= dt;
       if (e.bossTimer <= 0) {
-        const roll = Math.random();
-        if (roll < 0.34) {
+        const roll = e.bossFirstAction ? 0.1 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.38) {
           // ワープして直後にレーザー予告
           state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.45, maxLife: 0.45 });
           const warpAng = Math.random() * Math.PI * 2;
@@ -697,8 +702,8 @@ window.JomonEntities = (() => {
             state.effects.push({ type: 'boss_laser_warn', x1: e.x, y1: e.y, x2: lx2, y2: ly2, color: '#e879f9', life: 0.75, maxLife: 0.75 });
             e.pendingLasers.push({ x1: e.x, y1: e.y, x2: lx2, y2: ly2, timer: 0.75, dmg: 18 });
           }
-          e.bossTimer = 2.4;
-        } else if (roll < 0.74) {
+          e.bossTimer = 1.75;
+        } else if (roll < 0.76) {
           const ways = 12;
           for (let i = 0; i < ways; i++) {
             const a = angToP + (Math.PI * 2 / ways) * i;
@@ -707,7 +712,7 @@ window.JomonEntities = (() => {
               angle: a, r: 8, dmg: 15, color: '#e879f9', life: 3.1
             });
           }
-          e.bossTimer = 2.2;
+          e.bossTimer = 1.6;
         } else {
           for (let k = 0; k < 2; k++) {
             const sa = angToP + (k === 0 ? -0.75 : 0.75);
@@ -719,7 +724,7 @@ window.JomonEntities = (() => {
               isBoss: false, isElite: false, isByorei: true, facingLeft: Math.cos(sa) < 0, flashTimer: 0
             });
           }
-          e.bossTimer = 2.8;
+          e.bossTimer = 2.0;
         }
       }
       return;
