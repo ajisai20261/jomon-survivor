@@ -882,26 +882,53 @@
         updateBossBehavior(state, e, dt);
       } else if (e.isRaider) {
         const ang = Math.atan2(p.y - e.y, p.x - e.x);
-        if (distToP > 270) {
-          e.x += Math.cos(ang) * e.spd * dt;
-          e.y += Math.sin(ang) * e.spd * dt;
-        } else if (distToP < 180) {
-          e.x -= Math.cos(ang) * e.spd * 0.7 * dt;
-          e.y -= Math.sin(ang) * e.spd * 0.7 * dt;
-        }
+        const isArcher = e.sprite === 'raider_girl';
         e.facingLeft = Math.cos(ang) < 0;
         e.shootTimer -= dt;
-        if (e.shootTimer <= 0) {
-          e.shootTimer = 2.1 + Math.random() * 0.8;
-          const isArcher = e.sprite === 'raider_girl';
-          const spd = isArcher ? 315 : 265;
-          state.enemyProjectiles.push({
-            x: e.x, y: e.y,
-            vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-            angle: ang,
-            sprite: isArcher ? 'proj_arrow' : 'proj_spear',
-            r: 7, dmg: 12, color: '#f97316', life: 2.5
-          });
+        if (isArcher) {
+          if (distToP > 270) {
+            e.x += Math.cos(ang) * e.spd * dt;
+            e.y += Math.sin(ang) * e.spd * dt;
+          } else if (distToP < 180) {
+            e.x -= Math.cos(ang) * e.spd * 0.7 * dt;
+            e.y -= Math.sin(ang) * e.spd * 0.7 * dt;
+          }
+          if (e.shootTimer <= 0) {
+            e.shootTimer = 2.1 + Math.random() * 0.8;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y,
+              vx: Math.cos(ang) * 315, vy: Math.sin(ang) * 315,
+              angle: ang, sprite: 'proj_arrow',
+              r: 7, dmg: 12, color: '#f97316', life: 2.5
+            });
+          }
+        } else {
+          // 男性の敵対村人：主人公より少し短いリーチ(100)の近接槍突き
+          const spearReach = 100;
+          const spearWidth = 20;
+          if (distToP > 78) {
+            e.x += Math.cos(ang) * e.spd * dt;
+            e.y += Math.sin(ang) * e.spd * dt;
+          } else if (distToP < 48) {
+            e.x -= Math.cos(ang) * e.spd * 0.45 * dt;
+            e.y -= Math.sin(ang) * e.spd * 0.45 * dt;
+          }
+          if (e.shootTimer <= 0 && distToP <= spearReach + 16) {
+            e.shootTimer = 1.55 + Math.random() * 0.65;
+            Audio.seSlash(false, false);
+            state.effects.push({
+              type: 'spear_thrust', x1: e.x, y1: e.y, angle: ang,
+              reach: spearReach, width: spearWidth, isEvo: false, isEnemy: true,
+              life: 0.24, maxLife: 0.24
+            });
+            const dxP = p.x - e.x, dyP = p.y - e.y;
+            const proj = dxP * Math.cos(ang) + dyP * Math.sin(ang);
+            const perp = Math.abs(-dxP * Math.sin(ang) + dyP * Math.cos(ang));
+            if (proj > -10 && proj < spearReach + 14 && perp < spearWidth + 14) {
+              damagePlayer(12, 0, 0);
+              if (!state) return;
+            }
+          }
         }
       } else if (e.isWhale) {
         const stepX = Math.cos(e.swimAng) * e.spd * dt;
@@ -1532,7 +1559,7 @@
         const iconHtml = iconUrl
           ? `<div class="choice-icon-box"><img src="${iconUrl}" alt="${u.name}"></div>`
           : '';
-        const catTag = u.category === 'weapon' ? '【武器】' : (u.category === 'gear' ? '【補助】' : '');
+        const catTag = u.category === 'weapon' ? '武器' : (u.category === 'gear' ? '補助' : '');
 
         const div = document.createElement('div');
         div.className = 'choice-item choice-item-with-icon';
@@ -1540,13 +1567,13 @@
         else if (isEvo) div.style.borderColor = '#38bdf8';
 
         if (isEvo) {
-          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#38bdf8;">${u.name}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${banishMode ? 'クリックでこの超進化候補を封印します' : u.desc}</div></div>`;
+          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:14px;font-weight:bold;color:#38bdf8;">${u.name}</div><div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;font-family:sans-serif;">${banishMode ? 'クリックで封印します' : u.desc}</div></div>`;
         } else if (isFeast) {
-          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#4ade80;">${u.name}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${u.desc}</div></div>`;
+          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:14px;font-weight:bold;color:#4ade80;">${u.name}</div><div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;font-family:sans-serif;">${u.desc}</div></div>`;
         } else {
           const maxLv = getEquipmentMaxLevel(u.id);
-          const lvLabel = lv === 0 ? `${catTag} 新規装備 (Lv.1/${maxLv})` : `${catTag} (Lv.${lv} → Lv.${lv + 1}/${maxLv})`;
-          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:15px;font-weight:bold;color:#fde68a;">${u.name} <span style="font-size:12px;color:#fcd34d;">${lvLabel}</span></div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${banishMode ? 'クリックでこの候補をこの周回から封印します' : u.desc}</div></div>`;
+          const lvLabel = lv === 0 ? `${catTag} NEW 1/${maxLv}` : `${catTag} Lv.${lv}→${lv + 1}/${maxLv}`;
+          div.innerHTML = `${iconHtml}<div class="choice-text-box"><div style="font-size:14px;font-weight:bold;color:#fde68a;">${u.name} <span style="font-size:11.5px;color:#fcd34d;">${lvLabel}</span></div><div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;font-family:sans-serif;">${banishMode ? 'クリックで封印します' : u.desc}</div></div>`;
         }
 
         div.onclick = () => {
@@ -1574,7 +1601,7 @@
             p.weapons[u.id] = lv + 1;
             if (u.id === 'acorn') {
               p.maxHp += 20;
-              p.hp = p.maxHp;
+              p.hp = Math.min(p.maxHp, p.hp + 20);
               p.poisonTimer = 0;
             } else if (u.id === 'canoe_gear') {
               p.portableCanoeDepleted = false;

@@ -207,9 +207,9 @@ window.JomonWorld = (() => {
         if (sec >= (gimmickCooldowns.get(g.key) || 0)) {
           if (g.type === 'chestnut' && !isAkahoya && !isLate) {
             gimmickCooldowns.set(g.key, sec + 45); Audio.seGimmick('chestnut');
-            p.hp = Math.min(p.maxHp, p.hp + 35);
+            p.hp = Math.min(p.maxHp, p.hp + 20);
             if (callbacks.gainXp) callbacks.gainXp(6);
-            state.effects.push({ type: 'dmg', x: g.wx, y: g.wy - 20, text: 'クリの実収穫！HP+35', color: '#84cc16', life: 1.2 });
+            state.effects.push({ type: 'dmg', x: g.wx, y: g.wy - 20, text: 'クリの実収穫！HP+20', color: '#84cc16', life: 1.2 });
           } else if (g.type === 'obsidian') {
             gimmickCooldowns.set(g.key, sec + 60); Audio.seGimmick('obsidian');
             p.obsidianBuff = 25;

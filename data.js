@@ -242,18 +242,18 @@ window.JomonData = (() => {
   ];
 
   const UPGRADE_POOL = [
-    { id: 'spear', category: 'weapon', name: '黒曜石の槍', max: 5, desc: '進行方向へ鋭く突きを放つ近接槍（LvUPで槍が巨大化しリーチ増）' },
-    { id: 'sword', category: 'weapon', name: '祭祀の石剣', max: 5, desc: '進行方向を扇状に薙ぎ払う近接武器（LvUPで薙ぎ払い範囲拡大）' },
-    { id: 'axe', category: 'weapon', name: '磨製石斧', max: 5, desc: '放物線を描いて頭上から落下・貫通する石斧（LvUPで本数増）' },
-    { id: 'sling', category: 'weapon', name: '投石紐（スリング）', max: 5, desc: '最寄りの敵へ高速の丸石を連射し強くノックバックさせる' },
-    { id: 'doki', category: 'weapon', name: '回転する縄文土器', max: 5, desc: '周囲を周回する土器が接触した敵を薙ぎ払う' },
+    { id: 'spear', category: 'weapon', name: '黒曜石の槍', max: 5, desc: '前方へ槍突き（リーチ・威力UP）' },
+    { id: 'sword', category: 'weapon', name: '祭祀の石剣', max: 5, desc: '前方扇状を薙ぎ払う（範囲・威力UP）' },
+    { id: 'axe', category: 'weapon', name: '磨製石斧', max: 5, desc: '山なりに貫通石斧を投擲（本数UP）' },
+    { id: 'sling', category: 'weapon', name: '投石紐', max: 5, desc: '最寄りの敵へ丸石を連射・ノックバック' },
+    { id: 'doki', category: 'weapon', name: '回転する縄文土器', max: 5, desc: '周囲を周回する土器で敵を撃退' },
     { id: 'bow', category: 'weapon', name: '鹿角の弓', max: 5, desc: '敵を貫通する長射程の矢を放つ' },
-    { id: 'dog', category: 'weapon', name: '相棒の縄文犬', max: 5, desc: '忠実な猟犬が自律で敵に噛みつき続ける（Lv3で2匹・Lv5で3匹！）' },
-    { id: 'canoe_gear', category: 'gear', name: '携帯丸木船', max: 5, desc: '水辺で自動乗船できる携帯舟（時間切れ後は陸地で再使用可・LvUPで航行時間増）' },
-    { id: 'boots', category: 'gear', name: '編布の履物（靴）', max: 5, desc: '足運びが軽くなり移動速度がアップ（Lvごとに +8%）' },
-    { id: 'mask', category: 'gear', name: '縄文の土面', max: 5, desc: '精霊の呼び声でアイテム吸引（マグネット）範囲が拡大（Lvごとに +25%）' },
-    { id: 'armor', category: 'gear', name: '獣皮の胸当て', max: 5, desc: '敵や毒からの被ダメージを軽減する防具（最大60%軽減）' },
-    { id: 'acorn', category: 'gear', name: 'ドングリ団子', max: 5, desc: '最大HP+20・HP全回復・毒解除（LvUPで最大HPを段階強化）' }
+    { id: 'dog', category: 'weapon', name: '相棒の縄文犬', max: 5, desc: '猟犬が自動で敵に噛みつく（頭数UP）' },
+    { id: 'canoe_gear', category: 'gear', name: '携帯丸木船', max: 5, desc: '水辺で自動乗船（航行時間UP）' },
+    { id: 'boots', category: 'gear', name: '編布の履物', max: 5, desc: '移動速度 +8% / Lv' },
+    { id: 'mask', category: 'gear', name: '縄文の土面', max: 5, desc: 'アイテム吸引範囲 +25% / Lv' },
+    { id: 'armor', category: 'gear', name: '獣皮の胸当て', max: 5, desc: '被ダメージ軽減（最大60%軽減）' },
+    { id: 'acorn', category: 'gear', name: 'ドングリ団子', max: 5, desc: '最大HP+20・HP+20回復・毒解除' }
   ];
 
   const EVOLUTIONS = [

@@ -505,7 +505,9 @@ window.JomonRender = (() => {
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.strokeStyle = ef.isEvo ? 'rgba(56, 189, 248, 0.42)' : 'rgba(253, 224, 71, 0.30)';
+        ctx.strokeStyle = ef.isEnemy
+          ? 'rgba(239, 68, 68, 0.34)'
+          : (ef.isEvo ? 'rgba(56, 189, 248, 0.42)' : 'rgba(253, 224, 71, 0.30)');
         ctx.lineWidth = ef.width * 1.1;
         ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
@@ -515,7 +517,9 @@ window.JomonRender = (() => {
         if (spAsset && spAsset.isExternal) {
           const midX = (sx1 + sx2) * 0.5;
           const midY = (sy1 + sy2) * 0.5;
-          const srcToDraw = ef.isEvo ? (getTintedSource(spKey, '#38bdf8', 0.35) || spAsset.source) : spAsset.source;
+          const srcToDraw = ef.isEnemy
+            ? (getTintedSource(spKey, '#ef4444', 0.45) || spAsset.source)
+            : (ef.isEvo ? (getTintedSource(spKey, '#38bdf8', 0.35) || spAsset.source) : spAsset.source);
           ctx.save();
           ctx.translate(midX, midY);
           ctx.rotate(ef.angle);
@@ -525,7 +529,7 @@ window.JomonRender = (() => {
           ctx.restore();
         }
 
-        ctx.strokeStyle = ef.isEvo ? '#38bdf8' : '#fde68a';
+        ctx.strokeStyle = ef.isEnemy ? '#fca5a5' : (ef.isEvo ? '#38bdf8' : '#fde68a');
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.ellipse(sx2, sy2, 10 + progress * 16, ef.width * 0.65, ef.angle, 0, Math.PI * 2);

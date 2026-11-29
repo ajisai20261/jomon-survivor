@@ -125,16 +125,15 @@ window.JomonEntities = (() => {
       }
     }
 
-    // 鬼界アカホヤ噴火期（440〜520秒）は混乱による他集落の襲撃者が混ざる
+    // 鬼界アカホヤ噴火期（440〜520秒）は混乱による他集落の襲撃者（槍の男性）が混ざる
     if (!inWater && !forcedSprite && sec >= 440 && sec < 520 && Math.random() < 0.14) {
-      const isFemale = Math.random() < 0.5;
       state.enemies.push({
         x: ex, y: ey,
         hp: 48 + sec * 0.12, maxHp: 48 + sec * 0.12,
-        spd: 94, r: 16, sprite: isFemale ? 'raider_girl' : 'raider_boy', size: 52,
+        spd: 98, r: 16, sprite: 'raider_boy', size: 52,
         xpVal: 3, shellChance: 0.65,
         kbResist: 0.68, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 100,
-        shootTimer: 1.0 + Math.random() * 1.2,
+        shootTimer: 0.8 + Math.random() * 0.9,
         isBoss: false, isRaider: true, isElite: false,
         facingLeft: Math.cos(ang) > 0, flashTimer: 0
       });
