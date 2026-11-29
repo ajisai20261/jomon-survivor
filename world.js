@@ -3,7 +3,7 @@
 // =========================================================================
 window.JomonWorld = (() => {
   const {
-    WORLD_SIZE, GIMMICK_CELL, MURAS, getMuraGroupRegion,
+    WORLD_SIZE, GIMMICK_CELL, MURAS, NATURAL_LANDMARKS, getMuraGroupRegion,
     saveData, save, getElevation, getSeaLevel, getGimmickAtCell, getMuraState, isMuraActive
   } = window.JomonData;
   const Audio = window.JomonAudio;
@@ -289,6 +289,26 @@ window.JomonWorld = (() => {
       state.muraHealTick = 0;
     }
 
+    if (!state.visitedLandmarksThisRun) state.visitedLandmarksThisRun = new Set();
+    for (const lm of NATURAL_LANDMARKS) {
+      if (state.visitedLandmarksThisRun.has(lm.id)) continue;
+      const d = Math.hypot(p.x - lm.nx * WORLD_SIZE, p.y - lm.ny * WORLD_SIZE);
+      if (d < 165) {
+        state.visitedLandmarksThisRun.add(lm.id);
+        Audio.seMuraFound();
+        if (lm.kind === 'lake' || lm.kind === 'coast') {
+          p.hp = Math.min(p.maxHp, p.hp + 15);
+          if (callbacks.gainXp) callbacks.gainXp(8);
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！HP+15`, color: '#38bdf8', life: 1.4 });
+        } else {
+          p.shells += 8;
+          if (callbacks.gainXp) callbacks.gainXp(10);
+          state.effects.push({ type: 'dmg', x: p.x, y: p.y - 30, text: `${lm.name}！貝殻+8`, color: '#fde047', life: 1.4 });
+        }
+        state.effects.push({ type: 'ring', x: lm.nx * WORLD_SIZE, y: lm.ny * WORLD_SIZE, r: 120, color: '#7dd3fc', life: 0.65 });
+      }
+    }
+
     return { nearShelter, aborted: false };
   }
 
@@ -318,6 +338,58 @@ window.JomonWorld = (() => {
     ctx.fillStyle = '#451a03'; ctx.fillRect(sx - 3, sy + 2, 6, 16);
     ctx.fillStyle = isLate ? '#cbd5e1' : '#166534';
     ctx.beginPath(); ctx.arc(sx, sy - 8, 14, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawNaturalLandmark(ctx, lm, sx, sy, sec) {
+    ctx.save();
+    if (lm.kind === 'mountain') {
+      // 霊峰シルエット＋雪冠
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+      ctx.beginPath(); ctx.ellipse(sx, sy + 18, 62, 18, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath();
+      ctx.moveTo(sx - 56, sy + 16);
+      ctx.lineTo(sx, sy - 46);
+      ctx.lineTo(sx + 56, sy + 16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(sx - 18, sy - 26);
+      ctx.lineTo(sx, sy - 46);
+      ctx.lineTo(sx + 18, sy - 26);
+      ctx.lineTo(sx + 7, sy - 20);
+      ctx.lineTo(sx, sy - 27);
+      ctx.lineTo(sx - 7, sy - 20);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // 聖湖・ヒスイ海岸・カルデラ・海峡
+      const isFire = lm.kind === 'caldera';
+      const isJade = lm.kind === 'coast';
+      const col = isFire ? '#f97316' : (isJade ? '#34d399' : '#38bdf8');
+      const pulse = 1 + Math.sin(sec * 2.5) * 0.08;
+      ctx.fillStyle = isFire ? 'rgba(239, 68, 68, 0.22)' : (isJade ? 'rgba(52, 211, 153, 0.20)' : 'rgba(56, 189, 248, 0.22)');
+      ctx.beginPath(); ctx.ellipse(sx, sy, 58 * pulse, 34 * pulse, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.ellipse(sx, sy, 64 * pulse, 38 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.font = 'bold 11.5px sans-serif';
+    ctx.fillStyle = 'rgba(12, 10, 9, 0.72)';
+    const tw = ctx.measureText(lm.name).width + 14;
+    ctx.fillRect(sx - tw / 2, sy + 24, tw, 18);
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx - tw / 2, sy + 24, tw, 18);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(lm.name, sx, sy + 33);
+    ctx.restore();
   }
 
   function renderWorldObjects(ctx, state, camX, camY, W, H, sea, isAkahoya, isLate) {
@@ -368,6 +440,13 @@ window.JomonWorld = (() => {
         const el = getElevation(wx / WORLD_SIZE, wy / WORLD_SIZE);
         if (el < 0.34 || el >= 0.43 || el < sea) continue;
         drawForestTree(ctx, wx - camX, wy - camY, (h >>> 4) & 7, sec, isAkahoya, isLate);
+      }
+    }
+
+    for (const lm of NATURAL_LANDMARKS) {
+      const lx = lm.nx * WORLD_SIZE, ly = lm.ny * WORLD_SIZE;
+      if (Math.abs(lx - p.x) < W * 0.78 && Math.abs(ly - p.y) < H * 0.78) {
+        drawNaturalLandmark(ctx, lm, lx - camX, ly - camY, sec);
       }
     }
 

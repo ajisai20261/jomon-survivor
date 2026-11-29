@@ -3,7 +3,7 @@
 // =========================================================================
 window.JomonUI = (() => {
   const {
-    WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
+    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
     DIFFICULTY_TIERS,
     getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel, getKaizukaInfo, getActiveDifficultyConfig,
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
@@ -664,6 +664,31 @@ window.JomonUI = (() => {
         }
         mctx.fillRect(px, py, step, step);
       }
+    }
+
+    if (isBig && Array.isArray(NATURAL_LANDMARKS)) {
+      mctx.save();
+      mctx.font = '9px sans-serif';
+      mctx.textAlign = 'center';
+      for (const lm of NATURAL_LANDMARKS) {
+        const lx = lm.nx * mw, ly = lm.ny * mh;
+        mctx.fillStyle = lm.kind === 'mountain' ? '#d6d3d1' : '#7dd3fc';
+        if (lm.kind === 'mountain') {
+          mctx.beginPath();
+          mctx.moveTo(lx, ly - 4);
+          mctx.lineTo(lx - 4, ly + 3);
+          mctx.lineTo(lx + 4, ly + 3);
+          mctx.closePath();
+          mctx.fill();
+        } else {
+          mctx.beginPath();
+          mctx.arc(lx, ly, 3, 0, Math.PI * 2);
+          mctx.fill();
+        }
+        mctx.fillStyle = 'rgba(245, 245, 244, 0.78)';
+        mctx.fillText(lm.name.replace('霊峰 ', ''), lx, ly + 11);
+      }
+      mctx.restore();
     }
 
     const rScale = isBig ? (mw / 112) * 0.72 : 1.0;
