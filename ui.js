@@ -672,8 +672,9 @@ window.JomonUI = (() => {
       mctx.textAlign = 'center';
       for (const lm of NATURAL_LANDMARKS) {
         const lx = lm.nx * mw, ly = lm.ny * mh;
-        mctx.fillStyle = lm.kind === 'mountain' ? '#d6d3d1' : '#7dd3fc';
-        if (lm.kind === 'mountain') {
+        const isMtn = lm.kind === 'mountain' || lm.kind === 'volcano';
+        mctx.fillStyle = lm.kind === 'volcano' ? '#fca5a5' : (isMtn ? '#d6d3d1' : '#7dd3fc');
+        if (isMtn) {
           mctx.beginPath();
           mctx.moveTo(lx, ly - 4);
           mctx.lineTo(lx - 4, ly + 3);

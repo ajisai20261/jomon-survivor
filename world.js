@@ -340,10 +340,23 @@ window.JomonWorld = (() => {
     ctx.beginPath(); ctx.arc(sx, sy - 8, 14, 0, Math.PI * 2); ctx.fill();
   }
 
+  const NAT_ASSET_MAP = {
+    mountain: 'landmark_nat_mountain',
+    volcano: 'landmark_nat_volcano',
+    lake: 'landmark_nat_lake',
+    coast: 'landmark_nat_jade_coast',
+    caldera: 'landmark_nat_caldera',
+    strait: 'landmark_nat_strait'
+  };
+
   function drawNaturalLandmark(ctx, lm, sx, sy, sec) {
     ctx.save();
-    if (lm.kind === 'mountain') {
-      // 霊峰シルエット＋雪冠
+    const assetKey = NAT_ASSET_MAP[lm.kind] || 'landmark_nat_mountain';
+    const natAsset = ASSETS[assetKey];
+    if (natAsset && natAsset.isExternal) {
+      drawEntity(ctx, assetKey, sx, sy - 8, 156, { shadow: false });
+    } else if (lm.kind === 'mountain' || lm.kind === 'volcano') {
+      // フォールバック：霊峰シルエット＋雪冠
       ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
       ctx.beginPath(); ctx.ellipse(sx, sy + 18, 62, 18, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -355,7 +368,7 @@ window.JomonWorld = (() => {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = lm.kind === 'volcano' ? '#fb923c' : '#f8fafc';
       ctx.beginPath();
       ctx.moveTo(sx - 18, sy - 26);
       ctx.lineTo(sx, sy - 46);
@@ -366,7 +379,7 @@ window.JomonWorld = (() => {
       ctx.closePath();
       ctx.fill();
     } else {
-      // 聖湖・ヒスイ海岸・カルデラ・海峡
+      // フォールバック：聖湖・ヒスイ海岸・カルデラ・海峡
       const isFire = lm.kind === 'caldera';
       const isJade = lm.kind === 'coast';
       const col = isFire ? '#f97316' : (isJade ? '#34d399' : '#38bdf8');
@@ -383,12 +396,12 @@ window.JomonWorld = (() => {
     ctx.font = 'bold 11.5px sans-serif';
     ctx.fillStyle = 'rgba(12, 10, 9, 0.72)';
     const tw = ctx.measureText(lm.name).width + 14;
-    ctx.fillRect(sx - tw / 2, sy + 24, tw, 18);
+    ctx.fillRect(sx - tw / 2, sy + 44, tw, 18);
     ctx.strokeStyle = 'rgba(253, 230, 138, 0.55)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(sx - tw / 2, sy + 24, tw, 18);
+    ctx.strokeRect(sx - tw / 2, sy + 44, tw, 18);
     ctx.fillStyle = '#fef3c7';
-    ctx.fillText(lm.name, sx, sy + 33);
+    ctx.fillText(lm.name, sx, sy + 53);
     ctx.restore();
   }
 

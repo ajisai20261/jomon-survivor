@@ -163,6 +163,8 @@ window.JomonAssets = (() => {
       'landmark_rock_shelter', 'landmark_shrine', 'landmark_rice_paddy',
       'landmark_kaen_doki', 'landmark_obsidian_mine', 'landmark_stone_circle',
       'landmark_jade_workshop', 'landmark_village',
+      'landmark_nat_mountain', 'landmark_nat_volcano', 'landmark_nat_lake',
+      'landmark_nat_jade_coast', 'landmark_nat_caldera', 'landmark_nat_strait',
       'tile_grass', 'tile_sea', 'tile_mountain', 'tile_snow'
     ];
     externalKeys.forEach(key => {
