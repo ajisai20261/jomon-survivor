@@ -159,6 +159,7 @@ window.JomonData = (() => {
     { id: 'katsusaka', name: '勝坂ムラ', region: '関東（神奈川県相模原市）', nx: 0.62093, ny: 0.53529, appearSec: 320, endSec: 9999, landmark: 'flame_pottery', desc: '相模川中流の段丘上で立体的な顔面把手付き土器を生んだムラ。' },
     { id: 'natsushima', name: '夏島貝塚ムラ', region: '関東（神奈川県横須賀市）', nx: 0.62956, ny: 0.54232, appearSec: 80, endSec: 9999, landmark: 'shell_mound', desc: '三浦半島・東京湾口の島に築かれた最古級の海洋貝塚ムラ。' },
     { id: 'kozushima', name: '神津島・砂糠崎ムラ', region: '関東（東京都神津島村）', nx: 0.61214, ny: 0.58179, appearSec: 0, endSec: 9999, landmark: 'obsidian_mine', desc: '荒波の伊豆諸島を越え、旧石器〜縄文期を通じて本州へ黒曜石を届けた伝説の離島ムラ。' },
+    { id: 'kurawa', name: '八丈島・倉輪ムラ', region: '関東（東京都八丈町）', nx: 0.63536, ny: 0.62107, appearSec: 200, endSec: 9999, landmark: 'pit_village', desc: '黒潮の荒波を越えた八丈島の南部で、本州の土器や神津島産黒曜石が出土した外洋のムラ。' },
 
     // --- 北陸 (10) ---
     { id: 'motoyashiki', name: '元屋敷ムラ', region: '北陸（新潟県村上市）', nx: 0.62586, ny: 0.43722, appearSec: 760, endSec: 9999, landmark: 'dogu_shrine', desc: '三面川流域の段丘上で美しい石製装身具や漆製品を育んだ北越後の晩期拠点ムラ。' },
