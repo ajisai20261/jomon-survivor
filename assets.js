@@ -214,7 +214,7 @@ window.JomonAssets = (() => {
     sannai: 'tower', oyu: 'stone_circle', kasori: 'kasori_kaizuka',
     kamegaoka: 'dogu_statue', togariishi: 'dogu_statue',
     omori: 'kaizuka', mizuko: 'kaizuka', ubayama: 'kaizuka', ogushi: 'kaizuka',
-    kunashiri_tomari: 'kaizuka', koshidaka: 'kaizuka', tongsamdong: 'kaizuka', hateruma: 'kaizuka',
+    kunashiri_tomari: 'kaizuka', koshidaka: 'kaizuka', tongsamdong: 'kaizuka', hateruma: 'kaizuka', susuya: 'kaizuka',
     natsushima: 'kaizuka', satohama: 'kaizuka', daigigakoi: 'kaizuka', shijimizuka: 'kaizuka',
     kadota: 'kaizuka', higashimyo: 'kaizuka', sobata: 'kaizuka', higashikushiro: 'kaizuka',
     obora: 'kaizuka', kaitori: 'kaizuka', terawaki: 'kaizuka', kurohama: 'kaizuka', okadaira: 'kaizuka',

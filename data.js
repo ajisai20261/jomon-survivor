@@ -118,6 +118,8 @@ window.JomonData = (() => {
     { id: 'kakinoshima', name: '垣ノ島ムラ', region: '北海道（函館市）', nx: 0.67686, ny: 0.30614, appearSec: 80, endSec: 9999, landmark: 'pit_village', desc: '太平洋岸の段丘上に大規模な盛り土遺構とクジラ漁の文化を持つ北の拠点ムラ。' },
     { id: 'kunashiri_tomari', name: '国後・泊ムラ', region: '北海道（国後島）', nx: 0.84821, ny: 0.23393, appearSec: 180, endSec: 9999, landmark: 'shell_mound', desc: '根室海峡を越えた国後島の南端でオホーツク海と親潮の海獣漁を営んだ北方のムラ。' },
     { id: 'etorofu_shana', name: '択捉・紗那ムラ', region: '北海道（択捉島）', nx: 0.92429, ny: 0.18857, appearSec: 200, endSec: 9999, landmark: 'pit_village', desc: '千島列島の入り口・択捉島で北海道系縄文土器と北の交易を担った最北東のムラ。' },
+    { id: 'pirochi', name: '樺太・広地（ピロチ）ムラ', region: '北海道（樺太南西岸）', nx: 0.71714, ny: 0.16250, appearSec: 120, endSec: 9999, landmark: 'pit_village', desc: '宗谷海峡の北・樺太南西岸で北海道系縄文土器や白滝産黒曜石が行き交った北方のムラ。' },
+    { id: 'susuya', name: '樺太・鈴谷貝塚ムラ', region: '北海道（樺太・亜庭湾）', nx: 0.74107, ny: 0.13750, appearSec: 560, endSec: 9999, landmark: 'shell_mound', desc: '樺太南部の亜庭湾で北海道の縄文文化と北方海洋漁労が交わった北方の大貝塚ムラ。' },
 
     // --- 東北 (19) ---
     { id: 'odai', name: '大平山元Iムラ', region: '東北（青森県外ヶ浜町）', nx: 0.66271, ny: 0.33693, appearSec: 0, endSec: 9999, landmark: 'pit_village', desc: '津軽海峡を望む約1万6500年前の原点となるムラ。' },
