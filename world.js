@@ -371,37 +371,72 @@ window.JomonWorld = (() => {
       }
     }
 
-    let nearestUnfound = null, bestUnfoundDist = Infinity;
+    let nearestUnvisited = null, bestUnvisitedDist = Infinity;
     for (const m of MURAS) {
       const mState = getMuraState(m, sec);
       if (mState === 'hidden') continue;
       const mx = m.nx * WORLD_SIZE, my = m.ny * WORLD_SIZE;
       const found = saveData.discoveredMuras.includes(m.id);
-      if (mState === 'active' && !found) {
+      const visitedThisRun = state.visitedMurasThisRun.has(m.id);
+      if (mState === 'active' && !visitedThisRun) {
         const d = Math.hypot(mx - p.x, my - p.y);
-        if (d < bestUnfoundDist) { bestUnfoundDist = d; nearestUnfound = m; }
+        if (d < bestUnvisitedDist) { bestUnvisitedDist = d; nearestUnvisited = m; }
       }
       if (Math.abs(mx - p.x) < W * 0.78 && Math.abs(my - p.y) < H * 0.78) {
         drawMuraLandmark(
           ctx, m, mx - camX, my - camY, sec, found,
-          state.visitedMurasThisRun.has(m.id),
+          visitedThisRun,
           mState === 'ruin',
           mState === 'omen'
         );
       }
     }
 
-    // 最寄り未発見ムラガイド：竪穴式住居アイコン ＋ （000キロ）
-    if (nearestUnfound && bestUnfoundDist > 220) {
-      const ang = Math.atan2(nearestUnfound.ny * WORLD_SIZE - p.y, nearestUnfound.nx * WORLD_SIZE - p.x);
+    // 最寄り未訪問ムラガイド：透過した竪穴式住居アイコン ＋ NEWマーク(新規時) ＋ （000キロ）
+    if (nearestUnvisited && bestUnvisitedDist > 220) {
+      const ang = Math.atan2(nearestUnvisited.ny * WORLD_SIZE - p.y, nearestUnvisited.nx * WORLD_SIZE - p.x);
       const gx = W / 2 + Math.cos(ang) * (Math.min(W, H) * 0.36);
       const gy = H / 2 + Math.sin(ang) * (Math.min(W, H) * 0.36);
-      const km = Math.max(0, Math.min(999, Math.round(bestUnfoundDist / 120)));
+      const km = Math.max(0, Math.min(999, Math.round(bestUnvisitedDist / 120)));
+      const isNewMura = !saveData.discoveredMuras.includes(nearestUnvisited.id);
 
+      ctx.save();
+      ctx.globalAlpha = 0.58;
       drawEntity(ctx, 'hut', gx, gy - 8, 34, { shadow: false });
+      ctx.restore();
+
+      if (isNewMura) {
+        ctx.save();
+        ctx.globalAlpha = 0.88;
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.2;
+        const bx = gx + 14, by = gy - 22, bw = 28, bh = 13, br = 4;
+        ctx.beginPath();
+        ctx.moveTo(bx - bw / 2 + br, by - bh / 2);
+        ctx.lineTo(bx + bw / 2 - br, by - bh / 2);
+        ctx.quadraticCurveTo(bx + bw / 2, by - bh / 2, bx + bw / 2, by - bh / 2 + br);
+        ctx.lineTo(bx + bw / 2, by + bh / 2 - br);
+        ctx.quadraticCurveTo(bx + bw / 2, by + bh / 2, bx + bw / 2 - br, by + bh / 2);
+        ctx.lineTo(bx - bw / 2 + br, by + bh / 2);
+        ctx.quadraticCurveTo(bx - bw / 2, by + bh / 2, bx - bw / 2, by + bh / 2 - br);
+        ctx.lineTo(bx - bw / 2, by - bh / 2 + br);
+        ctx.quadraticCurveTo(bx - bw / 2, by - bh / 2, bx - bw / 2 + br, by - bh / 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = 'bold 9px sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('NEW', bx, by + 0.5);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.globalAlpha = 0.82;
       ctx.font = 'bold 11px sans-serif';
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = isNewMura ? '#fde047' : '#e7e5e4';
       ctx.fillText(`(${km}キロ)`, gx, gy + 15);
+      ctx.restore();
     }
   }
 

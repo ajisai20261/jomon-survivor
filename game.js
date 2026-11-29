@@ -150,11 +150,10 @@
   function openDoguSwitchModal() {
     if (!state) return;
     const unlocked = DOGU_DEFS.filter(d => (saveData.doguLevels[d.id] || 0) > 0);
-    if (unlocked.length === 0) return;
 
     state.doguMenuShownOnce = true;
     const doguBtn = document.getElementById('hudDoguSwitchBtn');
-    if (doguBtn && unlocked.length >= 1) doguBtn.classList.remove('hidden');
+    if (doguBtn) doguBtn.classList.remove('hidden');
 
     state.paused = true;
     UI.clearMoveKeys();
@@ -166,6 +165,14 @@
     const list = document.getElementById('choiceList');
     list.innerHTML = '';
     const items = [];
+
+    if (unlocked.length === 0) {
+      const info = document.createElement('div');
+      info.className = 'choice-item';
+      info.style.cursor = 'default';
+      info.innerHTML = `<div style="font-size:14px;font-weight:bold;color:#fde68a;">守護土偶がまだ解放されていません</div><div style="font-size:12px;color:#e7e5e4;margin-top:4px;font-family:sans-serif;">精霊ボス（140秒〜）を倒すと守護土偶の加護を授かり、ここで切り替えられるようになります。</div>`;
+      list.appendChild(info);
+    }
 
     unlocked.forEach(d => {
       const lv = saveData.doguLevels[d.id] || 1;
@@ -206,7 +213,7 @@
   }
 
   UI.onBossDefeatedDoguMenu = () => {
-    openDoguSwitchModal();
+    if (state) state.pendingDoguMenuTimer = 1.25;
   };
 
   function startGame() {
@@ -249,6 +256,7 @@
     state = {
       paused: false,
       doguMenuShownOnce: false,
+      pendingDoguMenuTimer: 0,
       elapsed: 0,
       shake: 0,
       hitstop: 0,
@@ -307,7 +315,7 @@
 
     const hudDoguBtn = document.getElementById('hudDoguSwitchBtn');
     if (hudDoguBtn) {
-      hudDoguBtn.classList.add('hidden');
+      hudDoguBtn.classList.remove('hidden');
       hudDoguBtn.onclick = () => openDoguSwitchModal();
     }
 
@@ -494,6 +502,15 @@
     }
 
     if (state.elapsed >= 1000) { state.elapsed = 1000; endGame(true); return; }
+
+    if (state.pendingDoguMenuTimer > 0) {
+      state.pendingDoguMenuTimer -= dt;
+      if (state.pendingDoguMenuTimer <= 0) {
+        state.pendingDoguMenuTimer = 0;
+        openDoguSwitchModal();
+        return;
+      }
+    }
 
     const sec = state.elapsed;
     const isAkahoya = sec >= 440 && sec < 520;
@@ -1066,6 +1083,19 @@
       if (d < 24) {
         if (pk.type === 'xp') { Audio.sePickup(false); gainXp(pk.val); }
         else if (pk.type === 'shell') { Audio.sePickup(true); p.shells += pk.val; }
+        else if (pk.type === 'meat') {
+          Audio.sePickup(true);
+          const healAmt = pk.val || 5;
+          const prevHp = p.hp;
+          p.hp = Math.min(p.maxHp, p.hp + healAmt);
+          const gained = Math.round(p.hp - prevHp);
+          state.effects.push({
+            type: 'dmg', x: p.x, y: p.y - 24,
+            text: gained > 0 ? `+${gained}` : 'HP満タン',
+            color: gained > 0 ? '#4ade80' : '#86efac',
+            life: 0.65
+          });
+        }
         state.pickups.splice(i, 1);
       }
     }

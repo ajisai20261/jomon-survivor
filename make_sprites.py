@@ -47,6 +47,7 @@ SIZE_MAP = {
     "doki": 110,
     "shell": 80,
     "acorn": 80,
+    "meat": 80,
     "landmark_sannai": 260,
     "landmark_oyu": 260,
     "landmark_kasori": 260,

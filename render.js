@@ -189,7 +189,9 @@ window.JomonRender = (() => {
     for (const pk of state.pickups) {
       const sx = pk.x - camX, sy = pk.y - camY;
       if (sx < -30 || sx > vW + 30 || sy < -30 || sy > vH + 30) continue;
-      drawEntity(ctx, pk.type === 'shell' ? 'shell' : 'acorn', sx, sy, 17);
+      const pkSprite = pk.type === 'shell' ? 'shell' : (pk.type === 'meat' ? 'meat' : 'acorn');
+      const pkSize = pk.type === 'meat' ? 19 : 17;
+      drawEntity(ctx, pkSprite, sx, sy, pkSize);
     }
 
     if (p.weapons.doki > 0) {
@@ -204,7 +206,7 @@ window.JomonRender = (() => {
 
     for (const de of state.dyingEnemies) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0, de.life / 0.26);
+      ctx.globalAlpha = Math.max(0, de.life / (de.maxLife || 0.26));
       drawEntity(ctx, de.sprite, de.x - camX, de.y - camY, de.size, { rotation: de.rot, flash: true, shadow: false });
       ctx.restore();
     }

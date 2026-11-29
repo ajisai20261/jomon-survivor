@@ -305,12 +305,13 @@ window.JomonEntities = (() => {
 
       const deathAng = Math.atan2(e.y - p.y, e.x - p.x) + (Math.random() - 0.5) * 0.5;
       const deathSpd = e.isBoss ? 140 : 210;
+      const deathLife = e.isBoss ? 0.65 : 0.24;
       state.dyingEnemies.push({
         sprite: e.sprite, x: e.x, y: e.y, size: e.size,
         vx: Math.cos(deathAng) * deathSpd,
         vy: Math.sin(deathAng) * deathSpd - 45,
         rot: 0, rotSpd: (Math.random() < 0.5 ? -1 : 1) * 11,
-        life: 0.24
+        life: deathLife, maxLife: deathLife
       });
 
       Audio.seKill(e.isBoss || e.isSuperRedBear || e.isWhale);
@@ -326,6 +327,22 @@ window.JomonEntities = (() => {
       if (Math.random() < e.shellChance) {
         const shellCnt = e.isBoss ? 15 : (e.isWhale ? 5 : (e.isSuperRedBear ? 3 : 1));
         for (let s = 0; s < shellCnt; s++) spawnPickup(state, 'shell', e.x, e.y, 1);
+      }
+
+      // 肉（HP小回復）ドロップ：敵が少ない時ほど出やすく、ラッシュ等で敵が多いほど出現率を抑える
+      const enemyDensity = state.enemies.length;
+      let meatChance = 0.03;
+      if (enemyDensity <= 8) meatChance = 0.34;
+      else if (enemyDensity <= 20) meatChance = 0.24;
+      else if (enemyDensity <= 40) meatChance = 0.13;
+      else if (enemyDensity <= 70) meatChance = 0.06;
+      if (e.isDeer) meatChance = Math.min(0.45, meatChance + 0.10);
+
+      if (e.isBoss || e.isSuperRedBear || e.isWhale) {
+        const meatCnt = e.isBoss ? 3 : 2;
+        for (let m = 0; m < meatCnt; m++) spawnPickup(state, 'meat', e.x, e.y, 5);
+      } else if (Math.random() < meatChance) {
+        spawnPickup(state, 'meat', e.x, e.y, 5);
       }
 
       if (e.isBoss) {

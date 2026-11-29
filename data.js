@@ -103,8 +103,9 @@ window.JomonData = (() => {
     { id: 'irie', name: '入江・高砂ムラ', region: '北海道（洞爺湖町）', nx: 0.70324, ny: 0.18819, appearSec: 150, endSec: 9999, landmark: 'shell_mound', desc: '噴火湾の恵みを受け、装身具や抜歯風習が発達した海辺のムラ。' },
     { id: 'kakinoshima', name: '垣ノ島ムラ', region: '北海道（函館市）', nx: 0.712, ny: 0.21771, appearSec: 80, endSec: 9999, landmark: 'pit_village', desc: '太平洋岸の段丘上に大規模な盛り土遺構とクジラ漁の文化を持つ北の拠点ムラ。' },
 
-    // --- 東北 (15) ---
+    // --- 東北 (19) ---
     { id: 'odai', name: '大平山元Iムラ', region: '東北（青森県外ヶ浜町）', nx: 0.69314, ny: 0.25876, appearSec: 0, endSec: 9999, landmark: 'pit_village', desc: '津軽海峡を望む約1万6500年前の原点となるムラ。' },
+    { id: 'chojakubo', name: '長者久保ムラ', region: '東北（青森県東北町）', nx: 0.720, ny: 0.285, appearSec: 0, endSec: 9999, landmark: 'pit_village', desc: '小川原湖のほとりで旧石器終末から縄文草創期への架け橋となった丸ノミ形石斧のムラ。' },
     { id: 'sannai', name: '三内丸山ムラ', region: '東北（青森県青森市）', nx: 0.69986, ny: 0.2709, appearSec: 200, endSec: 620, landmark: 'pillar_tower', desc: '陸奥湾に面し、大型掘立柱建物とクリ林を誇った巨大集落。' },
     { id: 'kamegaoka', name: '亀ヶ岡ムラ', region: '東北（青森県つがる市）', nx: 0.68295, ny: 0.26738, appearSec: 720, endSec: 9999, landmark: 'dogu_shrine', desc: '日本海側の十三湖・岩木川流域で遮光器土偶を生んだ祭祀の中心地。' },
     { id: 'kamegaoka_late', name: '是川中居ムラ', region: '東北（青森県八戸市）', nx: 0.73752, ny: 0.28695, appearSec: 760, endSec: 9999, landmark: 'dogu_shrine', desc: '太平洋側の新井田川流域で美しい赤漆器を生み出した晩期ムラ。' },
@@ -112,11 +113,14 @@ window.JomonData = (() => {
     { id: 'isedotai', name: '伊勢堂岱ムラ', region: '東北（秋田県北秋田市）', nx: 0.68295, ny: 0.29995, appearSec: 560, endSec: 9999, landmark: 'stone_circle', desc: '米代川流域の台地に4つの環状列石を配置した祖霊祭祀の聖地。' },
     { id: 'goshono', name: '御所野ムラ', region: '東北（岩手県一戸町）', nx: 0.72886, ny: 0.3001, appearSec: 320, endSec: 9999, landmark: 'pit_village', desc: '馬淵川沿いの台地に土屋根の竪穴住居が並ぶ森の定住ムラ。' },
     { id: 'misakiyama', name: '三崎山ムラ', region: '東北（山形県遊佐町）', nx: 0.66067, ny: 0.35152, appearSec: 180, endSec: 9999, landmark: 'jade_workshop', desc: '日本海と鳥海山の狭間で黒曜石や硬玉の交易ルートを担ったムラ。' },
+    { id: 'jaoudo', name: '蛇王洞洞窟ムラ', region: '東北（岩手県住田町）', nx: 0.738, ny: 0.345, appearSec: 0, endSec: 9999, landmark: 'cave_shelter', desc: '北上山地の石灰岩洞窟で草創期から狩猟生活を営んだ山あいの岩陰ムラ。' },
     { id: 'obora', name: '大洞貝塚ムラ', region: '東北（岩手県大船渡市）', nx: 0.74876, ny: 0.35419, appearSec: 760, endSec: 9999, landmark: 'shell_mound', desc: 'リアス式海岸の入り江で精巧な大洞式土器文化を生み出した晩期ムラ。' },
     { id: 'nishinomae', name: '西ノ前ムラ', region: '東北（山形県舟形町）', nx: 0.68152, ny: 0.37214, appearSec: 340, endSec: 9999, landmark: 'dogu_shrine', desc: '最上川流域で八頭身の美しい「縄文の女神」土偶を祀ったムラ。' },
     { id: 'kaitori', name: '貝鳥貝塚ムラ', region: '東北（岩手県一関市）', nx: 0.72514, ny: 0.36371, appearSec: 200, endSec: 460, landmark: 'shell_mound', desc: '縄文海進で内陸まで入り込んだ古北上湾に面した淡水・汽水貝塚ムラ。' },
     { id: 'satohama', name: '里浜ムラ', region: '東北（宮城県東松島市）', nx: 0.72211, ny: 0.38748, appearSec: 150, endSec: 9999, landmark: 'shell_mound', desc: '松島湾の島々に抱かれた列島最大級の貝塚ムラ。' },
+    { id: 'hinata', name: '日向洞窟ムラ', region: '東北（山形県高畠町）', nx: 0.684, ny: 0.400, appearSec: 0, endSec: 9999, landmark: 'cave_shelter', desc: '置賜盆地東縁の岩陰で草創期の隆起線文・爪形文土器を残した最古級のムラ。' },
     { id: 'oshidashi', name: '押出ムラ', region: '東北（山形県高畠町）', nx: 0.67452, ny: 0.40514, appearSec: 680, endSec: 9999, landmark: 'dogu_shrine', desc: '置賜盆地の湿地帯で鮮やかな赤と黒の漆塗り土器が眠っていたムラ。' },
+    { id: 'tokoyo', name: '常世ムラ', region: '東北（福島県西会津町）', nx: 0.658, ny: 0.415, appearSec: 30, endSec: 9999, landmark: 'pit_village', desc: '阿賀川流域の河岸段丘で草創期の微隆起線文土器と石鏃を育んだ会津のムラ。' },
     { id: 'miyahata', name: '宮畑ムラ', region: '東北（福島県福島市）', nx: 0.69057, ny: 0.41514, appearSec: 340, endSec: 9999, landmark: 'pillar_tower', desc: '福島盆地の阿武隈川沿いで巨大な掘立柱建物が立ち並んだムラ。' },
     { id: 'terawaki', name: '寺脇貝塚ムラ', region: '東北（福島県いわき市）', nx: 0.71037, ny: 0.45401, appearSec: 180, endSec: 9999, landmark: 'shell_mound', desc: '太平洋の黒潮と親潮が交わる岬で外洋漁労が栄えた沿岸ムラ。' },
 
