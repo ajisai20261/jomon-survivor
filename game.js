@@ -1705,6 +1705,13 @@
     const sec = Math.floor(state.elapsed);
     const bc = Math.max(1000, Math.round(11000 - sec * 10));
     saveData.shells += p.shells; saveData.totalDeposited += p.shells;
+    let gotFirstDefeatBonus = false;
+    if (!cleared && !saveData.firstDefeatBonusGiven) {
+      saveData.firstDefeatBonusGiven = true;
+      saveData.shells += 500;
+      saveData.totalDeposited += 500;
+      gotFirstDefeatBonus = true;
+    }
     if (cleared) saveData.clearedOnce = true;
     save();
 
@@ -1734,11 +1741,13 @@
       document.getElementById('resultStory').textContent =
         "旅は途中で途絶えたが、持ち帰った貝殻はムラの貝塚に積み上がり、\n" +
         "発見したムラの記憶と土偶の加護は、次の世代の旅人へと引き継がれる。\n\n" +
-        "💡 再スタート時はタイトル画面の「マイ貝塚（強化）」で、持ち帰った貝殻を使って基礎ステータスを強化できます！";
+        (gotFirstDefeatBonus
+          ? "🎁 【初回敗北応援ボーナス】貝殻 +500枚 を獲得しました！\nタイトル画面の「マイ貝塚（強化）」で基礎ステータスを強化して再挑戦しよう！"
+          : "💡 再スタート時はタイトル画面の「マイ貝塚（強化）」で、持ち帰った貝殻を使って基礎ステータスを強化できます！");
     }
     document.getElementById('resYear').textContent = bc.toLocaleString();
     document.getElementById('resTime').textContent = sec;
-    document.getElementById('resShells').textContent = p.shells;
+    document.getElementById('resShells').textContent = gotFirstDefeatBonus ? `${p.shells} (+500)` : p.shells;
     document.getElementById('resNewMura').textContent = newMuraCnt;
     document.getElementById('resTotalMura').textContent = saveData.discoveredMuras.length;
   }

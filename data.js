@@ -284,6 +284,7 @@ window.JomonData = (() => {
     upgrades: { atk: 0, hp: 0, spd: 0, mag: 0 },
     rerollLv: 0, banishLv: 0, reviveLv: 0,
     selectedDifficulty: 0,
+    firstDefeatBonusGiven: false,
     clearedOnce: false
   };
 
@@ -313,17 +314,18 @@ window.JomonData = (() => {
     saveData.banishLv = 0;
     saveData.reviveLv = 0;
     saveData.selectedDifficulty = 0;
+    saveData.firstDefeatBonusGiven = false;
     saveData.clearedOnce = false;
     save();
   }
 
   const KAIZUKA_TIERS = [
     { lv: 1, min: 0, title: '小さな貝だまり' },
-    { lv: 2, min: 100, title: '浜辺の貝塚' },
-    { lv: 3, min: 350, title: '潮風の小山' },
-    { lv: 4, min: 1000, title: '集落の恵み塚' },
-    { lv: 5, min: 2500, title: '豊かな白貝の丘' },
-    { lv: 6, min: 6000, title: '海幸山幸の大塚' },
+    { lv: 2, min: 600, title: '浜辺の貝塚' },
+    { lv: 3, min: 850, title: '潮風の小山' },
+    { lv: 4, min: 1500, title: '集落の恵み塚' },
+    { lv: 5, min: 3000, title: '豊かな白貝の丘' },
+    { lv: 6, min: 6500, title: '海幸山幸の大塚' },
     { lv: 7, min: 15000, title: '列島屈指の貝塚' },
     { lv: 8, min: 35000, title: '千年を刻む聖塚' },
     { lv: 9, min: 65000, title: '神話の白亜山' },
