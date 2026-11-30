@@ -463,7 +463,7 @@ window.JomonUI = (() => {
       const unlocked = Array.isArray(saveData.unlockedEndings) ? saveData.unlockedEndings : [];
       const doneCnt = ends.filter(ed => unlocked.includes(ed.id)).length;
       if (titleEl) {
-        titleEl.innerHTML = `縄文図鑑：エンディング（<span id="muraBookCnt">${doneCnt}</span>/<span id="muraBookTotal">${ends.length}</span>）`;
+        titleEl.innerHTML = `縄文図鑑（<span id="muraBookCnt">${doneCnt}</span>/<span id="muraBookTotal">${ends.length}</span>）`;
       }
       regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fde68a;margin-bottom:8px;">🌅 エンディング記録（${doneCnt} / ${ends.length}）</div>`;
       ends.forEach(ed => {
@@ -496,7 +496,7 @@ window.JomonUI = (() => {
       const totalCnt = spiritDefs.length + regDefs.length;
       const doneCnt = defeatedSpiritCnt + defeatedRegCnt;
       if (titleEl) {
-        titleEl.innerHTML = `縄文図鑑：精霊・地域ボス（<span id="muraBookCnt">${doneCnt}</span>/<span id="muraBookTotal">${totalCnt}</span>）`;
+        titleEl.innerHTML = `縄文図鑑（<span id="muraBookCnt">${doneCnt}</span>/<span id="muraBookTotal">${totalCnt}</span>）`;
       }
       regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fbbf24;margin-bottom:8px;">👹 守護精霊ボス（${defeatedSpiritCnt}/${spiritDefs.length}）</div>`;
       spiritDefs.forEach(d => {
@@ -543,7 +543,7 @@ window.JomonUI = (() => {
       const lms = NATURAL_LANDMARKS || [];
       const foundCnt = lms.filter(lm => Array.isArray(saveData.discoveredLandmarks) && saveData.discoveredLandmarks.includes(lm.id)).length;
       if (titleEl) {
-        titleEl.innerHTML = `縄文図鑑：自然名勝（<span id="muraBookCnt">${foundCnt}</span>/<span id="muraBookTotal">${lms.length}</span>）`;
+        titleEl.innerHTML = `縄文図鑑（<span id="muraBookCnt">${foundCnt}</span>/<span id="muraBookTotal">${lms.length}</span>）`;
       }
       const kindLabels = {
         mountain: '霊峰・名山', volcano: '活火山', lake: '聖なる湖',
@@ -565,7 +565,7 @@ window.JomonUI = (() => {
     }
 
     if (titleEl) {
-      titleEl.innerHTML = `縄文ムラ図鑑（<span id="muraBookCnt">${saveData.discoveredMuras.length}</span>/<span id="muraBookTotal">${MURAS.length}</span>）`;
+      titleEl.innerHTML = `縄文図鑑（<span id="muraBookCnt">${saveData.discoveredMuras.length}</span>/<span id="muraBookTotal">${MURAS.length}</span>）`;
     }
 
     const conqueredCount = REGION_ORDER.filter(r => isRegionConquered(r)).length;

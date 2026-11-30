@@ -65,7 +65,7 @@
     assetUiTimer = setTimeout(() => {
       assetUiTimer = null;
       UI.refreshPreviewIcons();
-      UI.renderOpening();
+      if (!document.getElementById('openingScreen').classList.contains('hidden')) UI.renderOpening();
       if (!document.getElementById('titleScreen').classList.contains('hidden')) UI.renderTitle();
     }, 60);
   });
