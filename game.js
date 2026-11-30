@@ -10,8 +10,17 @@
   const Audio = window.JomonAudio;
   Audio.updateMuteBtn();
   document.getElementById('muteBtn').onclick = () => Audio.toggleMute();
-  window.addEventListener('pointerdown', () => Audio.init(), { once: true });
-  window.addEventListener('keydown', () => Audio.init(), { once: true });
+  const unlockAndStartOpeningBgm = () => {
+    Audio.init();
+    const onOpening = !document.getElementById('openingScreen').classList.contains('hidden');
+    const onTitle = !document.getElementById('titleScreen').classList.contains('hidden');
+    if (onOpening || onTitle) {
+      Audio.setMode('title');
+      Audio.startBgm();
+    }
+  };
+  window.addEventListener('pointerdown', unlockAndStartOpeningBgm, { once: true });
+  window.addEventListener('keydown', unlockAndStartOpeningBgm, { once: true });
 
   const {
     ASSETS, initAssets, getMuraLandmarkAssetUrl, renderStoryIllustration
@@ -88,8 +97,11 @@
       armor: 'icon_armor',
       acorn: 'icon_acorn_dango',
       lava: 'icon_lava',
+      evo_lava: 'icon_lava',
       omiwatari: 'icon_omiwatari',
+      evo_omiwatari: 'icon_omiwatari',
       trunk: 'icon_trunk',
+      evo_trunk: 'icon_trunk',
       jade_barrier: 'icon_jade_barrier',
       daita_armlet: 'icon_daita_armlet',
       purify_bell: 'icon_purify_bell',
@@ -302,6 +314,7 @@
       muraHealTick: 0,
       newMurasThisRun: 0,
       visitedMurasThisRun: new Set([startMura.id]),
+      visitBonusStep: 0,
       earlyWarned: false, midWarned: false, postMidWarned: false,
       akahoyaWarned: false, kaishinWarned: false, lateWarned: false,
       rush180Done: false, rush420Done: false,
@@ -1286,6 +1299,20 @@
     }
   }
 
+  function checkVisitMilestoneBonus() {
+    if (!state || state.paused || isAnyModalOpen()) return;
+    if (state.diffConfig && state.diffConfig.isTourMode) return;
+    const totalVisited = (state.visitedMurasThisRun ? state.visitedMurasThisRun.size : 0)
+                       + (state.visitedLandmarksThisRun ? state.visitedLandmarksThisRun.size : 0);
+    const nextStep = Math.floor(totalVisited / 7);
+    if (nextStep > (state.visitBonusStep || 0)) {
+      state.visitBonusStep = nextStep;
+      Audio.sePickup(true);
+      UI.showBanner(`【探索ボーナス】累計${totalVisited}ヶ所訪問達成！縄文の知恵（LvUP）を獲得！`, 4200);
+      openLevelUp();
+    }
+  }
+
   function openLandmarkDiscoveryModal(lm, bonusText = '') {
     if (!state || isAnyModalOpen()) return;
     state.paused = true;
@@ -1331,6 +1358,7 @@
       state.paused = false;
       lastTime = performance.now();
       gainXp(20);
+      if (!state.paused) checkVisitMilestoneBonus();
     };
     modal.classList.remove('hidden');
     UI.registerKbChoices([closeBtn]);
@@ -1363,10 +1391,12 @@
           if (!state) return;
           state.paused = false;
           lastTime = performance.now();
+          checkVisitMilestoneBonus();
         });
       } else {
         state.paused = false;
         lastTime = performance.now();
+        checkVisitMilestoneBonus();
       }
     };
     modal.classList.remove('hidden');
@@ -1386,8 +1416,11 @@
         if (!state) return;
         state.paused = false;
         lastTime = performance.now();
+        checkVisitMilestoneBonus();
       });
+      return;
     }
+    checkVisitMilestoneBonus();
   }
 
   function triggerMuraRandomEvent(m, isNewDiscovery, conqueredRegion = null) {
@@ -1718,10 +1751,13 @@
 
       const readyEvos = EVOLUTIONS.filter(ev => {
         const maxLv = getEquipmentMaxLevel(ev.weapon);
+        const hasCatalyst = ev.gear
+          ? (p.weapons[ev.gear] || 0) >= 1
+          : state.runCharms.has(ev.charm);
         return !state.evolutions.has(ev.id) &&
                !state.banishedIds.has(ev.id) &&
                (p.weapons[ev.weapon] || 0) >= maxLv &&
-               state.runCharms.has(ev.charm);
+               hasCatalyst;
       });
 
       const avail = UPGRADE_POOL.filter(u => {

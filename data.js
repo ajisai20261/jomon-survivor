@@ -315,7 +315,10 @@ window.JomonData = (() => {
     { id: 'evo_sling', weapon: 'sling', charm: 'amber_magatama', name: '★超進化：流星・翡翠弾幕', desc: '5発の翡翠弾を高速扇状連射し敵群を吹き飛ばす！（精霊特効）' },
     { id: 'evo_bow', weapon: 'bow', charm: 'amber_magatama', name: '★超進化：星辰の連弩弓', desc: '敵を自動追尾する3連の聖矢を放つ！（精霊特効）' },
     { id: 'evo_doki', weapon: 'doki', charm: 'dogu_fragment', name: '★超進化：大噴火・火焔結界', desc: '6基の火焔土器が超高速回転し近づく敵を焼却！（精霊特効）' },
-    { id: 'evo_dog', weapon: 'dog', charm: 'jomon_rope', name: '★超進化：神狼・白銀の群れ', desc: '4匹の白銀神狼が超高速で敵陣を駆け巡り噛み砕く！（精霊特効）' }
+    { id: 'evo_dog', weapon: 'dog', charm: 'jomon_rope', name: '★超進化：神狼・白銀の群れ', desc: '4匹の白銀神狼が超高速で敵陣を駆け巡り噛み砕く！（精霊特効）' },
+    { id: 'evo_lava', weapon: 'lava', gear: 'jade_barrier', name: '★超進化：鬼界・業火の大カルデラ', desc: '巨大溶岩弾を連下し広範囲溶岩だまり＋着弾火炎波！（精霊特効）' },
+    { id: 'evo_omiwatari', weapon: 'omiwatari', gear: 'purify_bell', name: '★超進化：神代・諏訪の神渡り', desc: '全方位へ長大な氷結亀裂が走り敵を貫通＆長時間凍結！（精霊特効）' },
+    { id: 'evo_trunk', weapon: 'trunk', gear: 'daita_armlet', name: '★超進化：氷河覇王の轟嵐', desc: '360°全方位へ超強ノックバックの氷風衝撃波を放つ！（精霊特効）' }
   ];
 
   const defaultSave = {
@@ -323,6 +326,8 @@ window.JomonData = (() => {
     discoveredMuras: ['odai'],
     conqueredRegions: [],
     unlockedRegionEquips: [],
+    defeatedRegionBosses: [],
+    discoveredLandmarks: [],
     doguLevels: {}, equippedDogu: null,
     upgrades: { atk: 0, hp: 0, spd: 0, mag: 0 },
     rerollLv: 0, banishLv: 0, reviveLv: 0,
@@ -335,6 +340,8 @@ window.JomonData = (() => {
   if (!saveData.discoveredMuras || !saveData.discoveredMuras.length) saveData.discoveredMuras = ['odai'];
   if (!Array.isArray(saveData.conqueredRegions)) saveData.conqueredRegions = [];
   if (!Array.isArray(saveData.unlockedRegionEquips)) saveData.unlockedRegionEquips = [];
+  if (!Array.isArray(saveData.defeatedRegionBosses)) saveData.defeatedRegionBosses = [];
+  if (!Array.isArray(saveData.discoveredLandmarks)) saveData.discoveredLandmarks = [];
   if (!saveData.doguLevels) saveData.doguLevels = {};
   if (!saveData.upgrades) saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
   if (typeof saveData.rerollLv !== 'number') saveData.rerollLv = 0;
@@ -352,6 +359,8 @@ window.JomonData = (() => {
     saveData.discoveredMuras = ['odai'];
     saveData.conqueredRegions = [];
     saveData.unlockedRegionEquips = [];
+    saveData.defeatedRegionBosses = [];
+    saveData.discoveredLandmarks = [];
     saveData.doguLevels = {};
     saveData.equippedDogu = null;
     saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };

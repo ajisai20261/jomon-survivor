@@ -298,6 +298,10 @@ window.JomonWorld = (() => {
       const d = Math.hypot(p.x - lm.nx * WORLD_SIZE, p.y - lm.ny * WORLD_SIZE);
       if (d < 165) {
         state.visitedLandmarksThisRun.add(lm.id);
+        if (!isTour && Array.isArray(saveData.discoveredLandmarks) && !saveData.discoveredLandmarks.includes(lm.id)) {
+          saveData.discoveredLandmarks.push(lm.id);
+          save();
+        }
         let bonusText = '';
         if (lm.kind === 'lake' || lm.kind === 'coast') {
           p.hp = Math.min(p.maxHp, p.hp + 20);

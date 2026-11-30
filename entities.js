@@ -386,6 +386,9 @@ window.JomonEntities = (() => {
         if (state.activeBoss === e) state.activeBoss = null;
         if (e.isRegionBoss) {
           if (state.defeatedRegionBosses) state.defeatedRegionBosses.add(e.regionBossId);
+          if (Array.isArray(saveData.defeatedRegionBosses) && !saveData.defeatedRegionBosses.includes(e.regionBossId)) {
+            saveData.defeatedRegionBosses.push(e.regionBossId);
+          }
           const bonus = e.shellBonus || 40;
           p.shells += bonus;
           saveData.shells += bonus;
@@ -1239,12 +1242,13 @@ window.JomonEntities = (() => {
 
     // 新武器1：火霊の溶岩弾（着弾地点に継続ダメージの溶岩だまりを生成）
     if (w.lava > 0) {
+      const isEvo = state.evolutions.has('evo_lava');
       t.lava -= wDt;
       if (t.lava <= 0) {
-        t.lava = Math.max(1.3, 2.5 - w.lava * 0.2);
-        const cnt = 1 + Math.floor(w.lava / 2);
-        const zoneR = 54 + w.lava * 8;
-        const zoneDmg = 13 + w.lava * 5;
+        t.lava = isEvo ? 0.95 : Math.max(1.3, 2.5 - w.lava * 0.2);
+        const cnt = isEvo ? 4 : (1 + Math.floor(w.lava / 2));
+        const zoneR = isEvo ? 85 : (54 + w.lava * 8);
+        const zoneDmg = isEvo ? (26 + w.lava * 6) : (13 + w.lava * 5);
         Audio.seShoot('axe');
         if (!state.lavaZones) state.lavaZones = [];
         for (let i = 0; i < cnt; i++) {
@@ -1258,8 +1262,16 @@ window.JomonEntities = (() => {
               else { tx = pick.x; ty = pick.y; }
             }
           }
-          state.lavaZones.push({ x: tx, y: ty, r: zoneR, dmg: zoneDmg, tick: 0.05, life: 3.4, maxLife: 3.4 });
-          state.effects.push({ type: 'ring', x: tx, y: ty, r: zoneR * 0.7, color: '#fb923c', life: 0.35 });
+          state.lavaZones.push({ x: tx, y: ty, r: zoneR, dmg: zoneDmg, tick: 0.05, life: isEvo ? 4.2 : 3.4, maxLife: isEvo ? 4.2 : 3.4 });
+          state.effects.push({ type: 'ring', x: tx, y: ty, r: zoneR * (isEvo ? 1.15 : 0.7), color: isEvo ? '#ef4444' : '#fb923c', life: 0.35 });
+          if (isEvo) {
+            for (let j = state.enemies.length - 1; j >= 0; j--) {
+              const e = state.enemies[j];
+              if (Math.hypot(e.x - tx, e.y - ty) <= zoneR * 1.15 + e.r) {
+                damageEnemy(state, e, zoneDmg * 1.5, true, 0, 0);
+              }
+            }
+          }
         }
       }
     }
@@ -1284,12 +1296,13 @@ window.JomonEntities = (() => {
 
     // 新武器2：御神渡り（周囲へ氷の亀裂が走り貫通ダメージ＋減速、Lvで本数UP）
     if (w.omiwatari > 0) {
+      const isEvo = state.evolutions.has('evo_omiwatari');
       t.omiwatari -= wDt;
       if (t.omiwatari <= 0) {
-        t.omiwatari = Math.max(1.15, 2.2 - w.omiwatari * 0.18);
-        const cnt = 1 + w.omiwatari;
-        const reach = 250 + w.omiwatari * 28;
-        const crackDmg = 24 + w.omiwatari * 8;
+        t.omiwatari = isEvo ? 0.88 : Math.max(1.15, 2.2 - w.omiwatari * 0.18);
+        const cnt = isEvo ? Math.max(8, 3 + w.omiwatari) : (1 + w.omiwatari);
+        const reach = (isEvo ? 360 : 250) + w.omiwatari * 28;
+        const crackDmg = isEvo ? (46 + w.omiwatari * 9) : (24 + w.omiwatari * 8);
         Audio.seSlash(true, false);
         for (let i = 0; i < cnt; i++) {
           const a = aimAng + (Math.PI * 2 / cnt) * i;
@@ -1298,9 +1311,9 @@ window.JomonEntities = (() => {
           state.effects.push({ type: 'omiwatari_crack', x1: p.x, y1: p.y, x2, y2, life: 0.48, maxLife: 0.48 });
           for (let j = state.enemies.length - 1; j >= 0; j--) {
             const e = state.enemies[j];
-            if (distPointToSeg(e.x, e.y, p.x, p.y, x2, y2) <= 26 + e.r) {
+            if (distPointToSeg(e.x, e.y, p.x, p.y, x2, y2) <= (isEvo ? 34 : 26) + e.r) {
               damageEnemy(state, e, crackDmg, true, Math.cos(a) * 180, Math.sin(a) * 180);
-              if (!e.isBoss) e.hitStun = Math.max(e.hitStun || 0, 0.25);
+              if (!e.isBoss) e.hitStun = Math.max(e.hitStun || 0, isEvo ? 0.65 : 0.25);
             }
           }
         }
@@ -1309,14 +1322,15 @@ window.JomonEntities = (() => {
 
     // 新武器3：太古の鼻払い（超強ノックバックの冷気衝撃波）
     if (w.trunk > 0) {
+      const isEvo = state.evolutions.has('evo_trunk');
       t.trunk -= wDt;
       if (t.trunk <= 0) {
-        t.trunk = Math.max(1.05, 1.95 - w.trunk * 0.16);
-        const radius = 148 + w.trunk * 22;
-        const halfArc = Math.min(Math.PI, 0.92 + w.trunk * 0.10);
-        const dmg = 22 + w.trunk * 7;
-        const kbForce = 680 + w.trunk * 90;
-        Audio.seSlash(false, true);
+        t.trunk = isEvo ? 0.82 : Math.max(1.05, 1.95 - w.trunk * 0.16);
+        const radius = (isEvo ? 235 : 148) + w.trunk * 22;
+        const halfArc = isEvo ? Math.PI : Math.min(Math.PI, 0.92 + w.trunk * 0.10);
+        const dmg = isEvo ? (44 + w.trunk * 8) : (22 + w.trunk * 7);
+        const kbForce = (isEvo ? 1050 : 680) + w.trunk * 90;
+        Audio.seSlash(isEvo, true);
         state.effects.push({ type: 'trunk_sweep', x: p.x, y: p.y, angle: aimAng, radius, halfArc, life: 0.28, maxLife: 0.28 });
         for (let j = state.enemies.length - 1; j >= 0; j--) {
           const e = state.enemies[j];
@@ -1326,9 +1340,9 @@ window.JomonEntities = (() => {
             let diffA = Math.atan2(dy, dx) - aimAng;
             while (diffA > Math.PI) diffA -= Math.PI * 2;
             while (diffA < -Math.PI) diffA += Math.PI * 2;
-            if (Math.abs(diffA) <= halfArc + 0.2) {
+            if (isEvo || Math.abs(diffA) <= halfArc + 0.2) {
               const kbAng = Math.atan2(dy, dx);
-              damageEnemy(state, e, dmg, false, Math.cos(kbAng) * kbForce, Math.sin(kbAng) * kbForce);
+              damageEnemy(state, e, dmg, isEvo, Math.cos(kbAng) * kbForce, Math.sin(kbAng) * kbForce);
             }
           }
         }

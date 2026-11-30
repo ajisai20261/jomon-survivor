@@ -316,6 +316,12 @@ window.JomonUI = (() => {
       `そこは火を囲み、土器を焼く、“縄文”の始まりのムラであった。\n` +
       `――あなたは縄文の化身として、一万年の時と自然の荒波を越える。`;
 
+    try {
+      Audio.init();
+      Audio.setMode('title');
+      Audio.startBgm();
+    } catch (e) {}
+
     btn.onclick = () => {
       Audio.init();
       Audio.seMuraFound();
@@ -438,11 +444,100 @@ window.JomonUI = (() => {
     });
   }
 
-  function renderMuraBook() {
-    document.getElementById('muraBookCnt').textContent = saveData.discoveredMuras.length;
-    document.getElementById('muraBookTotal').textContent = MURAS.length;
+  let currentBookTab = 'muras';
 
+  function renderMuraBook(tab = currentBookTab) {
+    currentBookTab = tab || 'muras';
+    const tabsEl = document.getElementById('muraBookTabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('[data-book-tab]').forEach(btn => {
+        btn.classList.toggle('active-mode', btn.getAttribute('data-book-tab') === currentBookTab);
+      });
+    }
+
+    const titleEl = document.getElementById('muraBookTitle');
     const regBox = document.getElementById('regionConquestBox');
+
+    if (currentBookTab === 'bosses') {
+      const spiritDefs = DOGU_DEFS || [];
+      const regDefs = REGION_BOSS_DEFS || [];
+      const defeatedSpiritCnt = spiritDefs.filter(d => (saveData.doguLevels[d.id] || 0) > 0).length;
+      const defeatedRegCnt = regDefs.filter(rb => Array.isArray(saveData.defeatedRegionBosses) && saveData.defeatedRegionBosses.includes(rb.id)).length;
+      const totalCnt = spiritDefs.length + regDefs.length;
+      const doneCnt = defeatedSpiritCnt + defeatedRegCnt;
+      if (titleEl) {
+        titleEl.innerHTML = `縄文図鑑：精霊・地域ボス（<span id="muraBookCnt">${doneCnt}</span>/<span id="muraBookTotal">${totalCnt}</span>）`;
+      }
+      regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fbbf24;margin-bottom:8px;">👹 守護精霊ボス（${defeatedSpiritCnt}/${spiritDefs.length}）</div>`;
+      spiritDefs.forEach(d => {
+        const defeated = (saveData.doguLevels[d.id] || 0) > 0;
+        const imgUrl = (ASSETS[d.bossSprite] && ASSETS[d.bossSprite].url) ? ASSETS[d.bossSprite].url : '';
+        const card = document.createElement('div');
+        card.className = 'mura-card' + (defeated ? '' : ' locked');
+        card.style.cssText = 'display:flex;align-items:center;gap:10px;';
+        card.innerHTML = defeated
+          ? `${imgUrl ? `<img src="${imgUrl}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0;">` : ''}` +
+            `<div><div style="font-size:13px;font-weight:bold;color:#fde68a;">${d.bossName} <span style="font-size:11px;color:#7dd3fc;">(${d.spawnAt}秒〜 / 土偶：${d.name} Lv.${saveData.doguLevels[d.id]})</span></div>` +
+            `<div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;line-height:1.45;">${d.desc}</div></div>`
+          : `<div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#78716c;flex-shrink:0;">？</div>` +
+            `<div><div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(守護精霊ボス / ${d.spawnAt}秒〜)</span></div>` +
+            `<div style="font-size:11px;color:#78716c;margin-top:2px;">未討伐の精霊ボス</div></div>`;
+        regBox.appendChild(card);
+      });
+
+      const regHeader = document.createElement('div');
+      regHeader.style.cssText = 'font-size:13px;font-weight:bold;color:#facc15;margin:14px 0 8px;';
+      regHeader.textContent = `🗻 地域ボス（${defeatedRegCnt}/${regDefs.length}）`;
+      regBox.appendChild(regHeader);
+
+      regDefs.forEach(rb => {
+        const defeated = Array.isArray(saveData.defeatedRegionBosses) && saveData.defeatedRegionBosses.includes(rb.id);
+        const imgUrl = (ASSETS[rb.sprite] && ASSETS[rb.sprite].url) ? ASSETS[rb.sprite].url : '';
+        const eqDef = rb.unlockEquipId ? UPGRADE_POOL.find(u => u.id === rb.unlockEquipId) : null;
+        const card = document.createElement('div');
+        card.className = 'mura-card' + (defeated ? '' : ' locked');
+        card.style.cssText = 'display:flex;align-items:center;gap:10px;';
+        card.innerHTML = defeated
+          ? `${imgUrl ? `<img src="${imgUrl}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0;">` : ''}` +
+            `<div><div style="font-size:13px;font-weight:bold;color:#fde68a;">${rb.name} <span style="font-size:11px;color:#a8a29e;">(${rb.appearSec}〜${rb.endSec}秒)</span>${eqDef ? ` <span style="font-size:10.5px;color:#4ade80;">[解禁：${eqDef.name}]</span>` : ''}</div>` +
+            `<div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;line-height:1.45;">${rb.lore}</div></div>`
+          : `<div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#78716c;flex-shrink:0;">？</div>` +
+            `<div><div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(地域ボス / 出現目安: ${rb.appearSec}〜${rb.endSec}秒)</span></div>` +
+            `<div style="font-size:11px;color:#78716c;margin-top:2px;">大マップの ★ 付近で遭遇する隠しボス</div></div>`;
+        regBox.appendChild(card);
+      });
+      return;
+    }
+
+    if (currentBookTab === 'landmarks') {
+      const lms = NATURAL_LANDMARKS || [];
+      const foundCnt = lms.filter(lm => Array.isArray(saveData.discoveredLandmarks) && saveData.discoveredLandmarks.includes(lm.id)).length;
+      if (titleEl) {
+        titleEl.innerHTML = `縄文図鑑：自然名勝（<span id="muraBookCnt">${foundCnt}</span>/<span id="muraBookTotal">${lms.length}</span>）`;
+      }
+      const kindLabels = {
+        mountain: '霊峰・名山', volcano: '活火山', lake: '聖なる湖',
+        coast: '翡翠海岸', caldera: 'カルデラ', strait: '大海峡'
+      };
+      regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#7dd3fc;margin-bottom:8px;">⛰ 列島の自然名勝・ランドマーク（${foundCnt} / ${lms.length}）</div>`;
+      lms.forEach(lm => {
+        const found = Array.isArray(saveData.discoveredLandmarks) && saveData.discoveredLandmarks.includes(lm.id);
+        const card = document.createElement('div');
+        card.className = 'mura-card' + (found ? '' : ' locked');
+        card.innerHTML = found
+          ? `<div style="font-size:13px;font-weight:bold;color:#7dd3fc;">${lm.name} <span style="font-size:11px;color:#a8a29e;">[${kindLabels[lm.kind] || '名勝'}]</span></div>` +
+            `<div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;line-height:1.45;">${lm.desc}</div>`
+          : `<div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">[${kindLabels[lm.kind] || '名勝'}]</span></div>` +
+            `<div style="font-size:11px;color:#78716c;margin-top:2px;">未発見の自然名勝</div>`;
+        regBox.appendChild(card);
+      });
+      return;
+    }
+
+    if (titleEl) {
+      titleEl.innerHTML = `縄文ムラ図鑑（<span id="muraBookCnt">${saveData.discoveredMuras.length}</span>/<span id="muraBookTotal">${MURAS.length}</span>）`;
+    }
+
     const conqueredCount = REGION_ORDER.filter(r => isRegionConquered(r)).length;
     regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fbbf24;margin-bottom:8px;">🏆 地方別ムラ図鑑 ＆ 制覇ボーナス（${conqueredCount} / ${REGION_ORDER.length} 地方）</div>`;
 
@@ -794,8 +889,17 @@ window.JomonUI = (() => {
     // 図鑑モーダル
     const muraScreen = document.getElementById('muraScreen');
     document.getElementById('openMuraBtn').onclick = () => {
-      Audio.init(); clearKbChoices(); renderMuraBook(); muraScreen.classList.remove('hidden');
+      Audio.init(); clearKbChoices(); renderMuraBook('muras'); muraScreen.classList.remove('hidden');
     };
+    const muraBookTabs = document.getElementById('muraBookTabs');
+    if (muraBookTabs) {
+      muraBookTabs.querySelectorAll('[data-book-tab]').forEach(btn => {
+        btn.onclick = () => {
+          Audio.init();
+          renderMuraBook(btn.getAttribute('data-book-tab'));
+        };
+      });
+    }
     const closeMuraTopBtn = document.getElementById('closeMuraTopBtn');
     if (closeMuraTopBtn) closeMuraTopBtn.onclick = () => closeModalSafe('muraScreen');
     document.getElementById('closeMuraBtn').onclick = () => closeModalSafe('muraScreen');

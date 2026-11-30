@@ -737,8 +737,13 @@
 <div id="muraScreen" class="overlay hidden">
   <div class="modal-card">
     <div class="modal-header-sticky">
-      <h2>縄文ムラ図鑑（<span id="muraBookCnt">0</span>/<span id="muraBookTotal">88</span>）</h2>
+      <h2 id="muraBookTitle">縄文図鑑（<span id="muraBookCnt">0</span>/<span id="muraBookTotal">88</span>）</h2>
       <button type="button" class="btn-secondary" id="closeMuraTopBtn" style="margin:0;padding:6px 12px;">✕ 閉じる</button>
+    </div>
+    <div id="muraBookTabs" style="display:flex;gap:6px;margin:8px 0 10px;flex-wrap:wrap;">
+      <button type="button" class="choice-tool-btn active-mode" data-book-tab="muras">遺跡・ムラ</button>
+      <button type="button" class="choice-tool-btn" data-book-tab="bosses">精霊・地域ボス</button>
+      <button type="button" class="choice-tool-btn" data-book-tab="landmarks">自然名勝</button>
     </div>
     <div id="regionConquestBox" class="region-box"></div>
     <div style="text-align:center;margin-top:12px;">
@@ -802,14 +807,14 @@
   </div>
 </div>
 
-<script src="jomon_dem.js?v=20261130h"></script>
-<script src="data.js?v=20261130h"></script>
-<script src="audio.js?v=20261130h"></script>
-<script src="assets.js?v=20261130h"></script>
-<script src="ui.js?v=20261130h"></script>
-<script src="entities.js?v=20261130h"></script>
-<script src="world.js?v=20261130h"></script>
-<script src="render.js?v=20261130h"></script>
-<script src="game.js?v=20261130h"></script>
+<script src="jomon_dem.js?v=20261130i"></script>
+<script src="data.js?v=20261130i"></script>
+<script src="audio.js?v=20261130i"></script>
+<script src="assets.js?v=20261130i"></script>
+<script src="ui.js?v=20261130i"></script>
+<script src="entities.js?v=20261130i"></script>
+<script src="world.js?v=20261130i"></script>
+<script src="render.js?v=20261130i"></script>
+<script src="game.js?v=20261130i"></script>
 </body>
 </html>
