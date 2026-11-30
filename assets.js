@@ -160,6 +160,9 @@ window.JomonAssets = (() => {
       'hut', 'fire', 'smoke', 'doki', 'old_pot', 'shell', 'acorn', 'meat', 'chestnut_full', 'chestnut_empty', 'obsidian', 'canoe_dock',
       'tree_broadleaf', 'tree_conifer',
       'story_prologue', 'story_ending',
+      'story_end_true_jomon', 'story_end_kaizuka', 'story_end_zokujomon',
+      'story_end_frontier_korea', 'story_end_frontier_north', 'story_end_frontier_primorye',
+      'story_end_frontier_south', 'story_end_frontier_pacific',
       'landmark_sannai', 'landmark_oyu', 'landmark_kasori', 'landmark_kamegaoka', 'landmark_togariishi',
       'landmark_kaizuka', 'landmark_wood_circle', 'landmark_earth_ring',
       'landmark_rock_shelter', 'landmark_shrine', 'landmark_rice_paddy',
@@ -369,7 +372,11 @@ window.JomonAssets = (() => {
     if (!c) return;
     const x = c.getContext('2d');
     const W = c.width, H = c.height;
-    const extKey = type === 'prologue' ? 'story_prologue' : 'story_ending';
+    let extKey = type === 'prologue' ? 'story_prologue' : 'story_ending';
+    if (type && type !== 'prologue' && type !== 'ending') {
+      const candidate = type.startsWith('story_') ? type : `story_${type}`;
+      if (ASSETS[candidate] && ASSETS[candidate].isExternal) extKey = candidate;
+    }
 
     if (ASSETS[extKey] && ASSETS[extKey].isExternal) {
       const img = ASSETS[extKey].source;

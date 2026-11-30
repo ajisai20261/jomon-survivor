@@ -3,7 +3,7 @@
 // =========================================================================
 window.JomonUI = (() => {
   const {
-    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, REGION_BOSS_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
+    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, REGION_BOSS_DEFS, ENDING_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
     DIFFICULTY_TIERS,
     getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel, getKaizukaInfo, getActiveDifficultyConfig,
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
@@ -457,6 +457,36 @@ window.JomonUI = (() => {
 
     const titleEl = document.getElementById('muraBookTitle');
     const regBox = document.getElementById('regionConquestBox');
+
+    if (currentBookTab === 'endings') {
+      const ends = ENDING_DEFS || [];
+      const unlocked = Array.isArray(saveData.unlockedEndings) ? saveData.unlockedEndings : [];
+      const doneCnt = ends.filter(ed => unlocked.includes(ed.id)).length;
+      if (titleEl) {
+        titleEl.innerHTML = `縄文図鑑：エンディング（<span id="muraBookCnt">${doneCnt}</span>/<span id="muraBookTotal">${ends.length}</span>）`;
+      }
+      regBox.innerHTML = `<div style="font-size:13px;font-weight:bold;color:#fde68a;margin-bottom:8px;">🌅 エンディング記録（${doneCnt} / ${ends.length}）</div>`;
+      ends.forEach(ed => {
+        const isDone = unlocked.includes(ed.id);
+        const imgAsset = (ASSETS[ed.sprite] && ASSETS[ed.sprite].isExternal) ? ASSETS[ed.sprite] : ASSETS.story_ending;
+        const imgUrl = imgAsset ? imgAsset.url : '';
+        const card = document.createElement('div');
+        card.className = 'mura-card' + (isDone ? '' : ' locked');
+        if (isDone) {
+          card.innerHTML =
+            `<div style="font-size:11px;color:#fcd34d;font-weight:bold;">[${ed.category}] ${ed.badge}</div>` +
+            `<div style="font-size:14px;font-weight:bold;color:#fef3c7;margin:2px 0 6px;">${ed.title}</div>` +
+            (imgUrl ? `<img src="${imgUrl}" style="width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.16);margin-bottom:6px;">` : '') +
+            `<div style="font-size:11.5px;color:#e7e5e4;line-height:1.55;white-space:pre-line;">${ed.story}</div>`;
+        } else {
+          card.innerHTML =
+            `<div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">[${ed.category}]</span></div>` +
+            `<div style="font-size:11px;color:#78716c;margin-top:2px;">解放条件：${ed.unlockHint}</div>`;
+        }
+        regBox.appendChild(card);
+      });
+      return;
+    }
 
     if (currentBookTab === 'bosses') {
       const spiritDefs = DOGU_DEFS || [];

@@ -328,6 +328,7 @@ window.JomonData = (() => {
     unlockedRegionEquips: [],
     defeatedRegionBosses: [],
     discoveredLandmarks: [],
+    unlockedEndings: [],
     doguLevels: {}, equippedDogu: null,
     upgrades: { atk: 0, hp: 0, spd: 0, mag: 0 },
     rerollLv: 0, banishLv: 0, reviveLv: 0,
@@ -342,6 +343,7 @@ window.JomonData = (() => {
   if (!Array.isArray(saveData.unlockedRegionEquips)) saveData.unlockedRegionEquips = [];
   if (!Array.isArray(saveData.defeatedRegionBosses)) saveData.defeatedRegionBosses = [];
   if (!Array.isArray(saveData.discoveredLandmarks)) saveData.discoveredLandmarks = [];
+  if (!Array.isArray(saveData.unlockedEndings)) saveData.unlockedEndings = [];
   if (!saveData.doguLevels) saveData.doguLevels = {};
   if (!saveData.upgrades) saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
   if (typeof saveData.rerollLv !== 'number') saveData.rerollLv = 0;
@@ -361,6 +363,7 @@ window.JomonData = (() => {
     saveData.unlockedRegionEquips = [];
     saveData.defeatedRegionBosses = [];
     saveData.discoveredLandmarks = [];
+    saveData.unlockedEndings = [];
     saveData.doguLevels = {};
     saveData.equippedDogu = null;
     saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
@@ -624,6 +627,160 @@ window.JomonData = (() => {
     return Array.isArray(saveData.unlockedRegionEquips) && saveData.unlockedRegionEquips.includes(equipId);
   }
 
+  const ENDING_DEFS = [
+    {
+      id: 'end_true_jomon',
+      category: '1000秒到達',
+      badge: '真・縄文サバイバー END',
+      title: '一万年の永続 ― 終わらぬ縄文の呼吸',
+      sprite: 'story_end_true_jomon',
+      unlockHint: 'アカホヤの火霊＆病霊の王を討伐し、累計50ヶ所以上のムラ・名勝を巡って1000秒に到達',
+      story:
+        '鬼界カルデラの噴火の火霊を鎮め、晩期の寒冷と疫病の王をも退けたあなたは、列島各地のムラと聖地を結び続けた。\n\n' +
+        '緊密な交易と互助の網に支えられた列島では、森と海の恵みが尽きることなく循環し、人々は土地を奪い合う必要を知らなかった。\n' +
+        '稲作や金属器に頼らずとも、火焔土器と祈りの心は形を変えながら受け継がれていく。──縄文の世は、終わることなく永遠の呼吸を続けたのである。（真END）'
+    },
+    {
+      id: 'end_kaizuka',
+      category: '1000秒到達',
+      badge: '貝塚時代 END',
+      title: '珊瑚礁の記憶 ― 沖縄・貝塚時代へ',
+      sprite: 'story_end_kaizuka',
+      unlockHint: '沖縄地方の全ムラを制覇し、1000秒到達時に沖縄エリアに滞在',
+      story:
+        '本州や九州に大陸から新たな波が押し寄せ、列島の時代が大きく塗り替わろうとしていた頃──。\n\n' +
+        '黒潮に抱かれた南の島々では、珊瑚礁の豊かな海と「貝の道」が人々を養い続けていた。\n' +
+        '本土で縄文の名が歴史の奥へ退いたのちも、この南島には狩猟採集と海の祈りを重んじる「貝塚文化」として、縄文の魂が永く息づき続けたのである。（完）'
+    },
+    {
+      id: 'end_zokujomon',
+      category: '1000秒到達',
+      badge: '続縄文 END',
+      title: '北の大地の継承 ― 続縄文時代へ',
+      sprite: 'story_end_zokujomon',
+      unlockHint: '北海道地方の全ムラを制覇し、1000秒到達時に北海道エリアに滞在',
+      story:
+        '本州以南が水田と金属器の時代へと移り変わる中、冷涼で雄大な北の大地は異なる道を選んだ。\n\n' +
+        'サケの遡る大河と黒曜石の原野、そして海獣が躍る北の海。自然の恵みとともに生きる知恵は、弥生の波に呑まれることなく「続縄文文化」として受け継がれた。\n' +
+        '磨製石器と独自の縄文土器を携え、北の民はなおも森と海の詩を紡ぎ続ける。（完）'
+    },
+    {
+      id: 'end_normal',
+      category: '1000秒到達',
+      badge: '縄文1万年 踏破 ── 新たな時代の夜明け',
+      title: '黄金の稲穂が揺れる大地へ',
+      sprite: 'story_ending',
+      unlockHint: '1000秒（紀元前1,000年）まで生き残る',
+      story:
+        '凍てつく晩期の寒さと『病霊』の試練を潜り抜けた紀元前1,000年──。\n' +
+        '鉛色の雪雲が割れ、西の海を渡ってきた人々から一握りの『籾（イネの種）』が手渡された。\n\n' +
+        '自然と寄り添い、貝塚を築き、土偶に祈りを捧げた1万年の記憶は、やがて水田に実る黄金色の稲穂へと受け継がれていく……。（完）'
+    },
+    {
+      id: 'end_frontier_korea',
+      category: '縄文からの雄飛',
+      badge: '縄文からの雄飛 ENDⅠ',
+      title: '韓半島の風を越えて',
+      sprite: 'story_end_frontier_korea',
+      unlockHint: '釜山（東三洞貝塚）よりさらに北の韓半島方面へ進み続ける',
+      story:
+        '朝鮮海峡を越えた釜山の浜辺には、九州の曽畑式土器や腰岳の黒曜石を携えた縄文の旅人たちの痕跡が確かに刻まれていた。\n\n' +
+        'しかしそのさらに北、広大な韓半島の奥地には、無文土器と大陸の農耕・金属文化が息づく異なる世界が広がっている。\n' +
+        'あなたは海峡の民に見送られながら、縄文の境界を越えて大陸の風の中へと歩き出した。列島の知恵と大陸の文化が交わる、新たな歴史の旅路へ。（完）'
+    },
+    {
+      id: 'end_frontier_north',
+      category: '縄文からの雄飛',
+      badge: '縄文からの雄飛 ENDⅡ',
+      title: 'オホーツクと北方民族の海へ',
+      sprite: 'story_end_frontier_north',
+      unlockHint: '樺太や千島（択捉）よりさらに北・北東の極北へ進み続ける',
+      story:
+        '宗谷海峡の北・樺太や、千島列島の霧深い島々まで広がった北海道系の縄文土器と白滝の黒曜石。\n\n' +
+        'だがそのさらに北には、流氷が押し寄せるオホーツクの海と、アザラシやトドを追い、骨角器や革舟を操って極寒を生き抜く北方民族の世界が待っている。\n' +
+        'あなたは縄文の丸木舟を北風へと向け、やがてオホーツク文化へと連なる極北の海へと漕ぎ出していった。（完）'
+    },
+    {
+      id: 'end_frontier_primorye',
+      category: '縄文からの雄飛',
+      badge: '縄文からの雄飛 ENDⅢ',
+      title: '蒼き日本海を越え、沿海州へ',
+      sprite: 'story_end_frontier_primorye',
+      unlockHint: '佐渡から北西の日本海を越え、沿海州方面へ進み続ける',
+      story:
+        '糸魚川の翡翠と佐渡の石器が行き交った日本海は、決して人を隔てる壁ではなかった。\n\n' +
+        '対岸の沿海州では、太古の昔からアムール川流域の土器文化や豊かな漁労・狩猟の民が暮らし、対馬暖流とリマン海流が二つの岸を結びつけていたという。\n' +
+        '翡翠の勾玉を胸に抱き、あなたは北西の水平線の向こう──まだ見ぬ大陸東岸の民との邂逅を目指して舟を進めた。（完）'
+    },
+    {
+      id: 'end_frontier_south',
+      category: '縄文からの雄飛',
+      badge: '縄文からの雄飛 ENDⅣ',
+      title: 'パイパティローマと黒潮の始源',
+      sprite: 'story_end_frontier_south',
+      unlockHint: '波照間島（下田原ムラ）よりさらに南・南西の海域へ進み続ける',
+      story:
+        '列島最南端・波照間島のさらに南の水平線の彼方には、苦難を逃れた人々が辿り着いたという南の楽土「パイパティローマ（南波照間）」の伝説が語り継がれている。\n\n' +
+        '沖縄の貝塚文化とも響き合いながら、その先には黒潮の源流・台湾の島影、そして南島語族が広大な海へと漕ぎ出した大洋の世界が広がっていた。\n' +
+        'あなたは伝説の島を追い求め、南十字星が瞬く熱帯の海へと丸木舟を解き放った。（完）'
+    },
+    {
+      id: 'end_frontier_pacific',
+      category: '縄文からの雄飛',
+      badge: '縄文からの雄飛 ENDⅤ',
+      title: '太平洋の彼方、未知の大陸へ',
+      sprite: 'story_end_frontier_pacific',
+      unlockHint: '伊豆諸島（八丈島）よりさらに南の太平洋へ漕ぎ出し続ける',
+      story:
+        '神津島の黒曜石を求め、黒潮の激流さえ丸木舟で越えて八丈島へ至った縄文の海の民。その航海術は、私たちが思う以上に遠くまで届いていたのかもしれない。\n\n' +
+        '遠く南米エクアドルのバルディビア遺跡からは、縄文土器に酷似した文様を持つ古代土器が見つかっている。──太平洋の海流に乗り、縄文人は本当に海を渡ったのか。\n' +
+        '真相を知る者は風と波のみ。あなたは果てしない太平洋の大海原へと、一葉の丸木舟で旅立っていった。（完）'
+    }
+  ];
+
+  const FRONTIER_ZONES = [
+    {
+      endingId: 'end_frontier_korea',
+      name: '韓半島・大陸境界',
+      warnText: '⚠ 釜山より北は大陸文化圏です。このまま北へ進むと縄文の旅を終えて新たな旅路へ向かいます。',
+      confirmText: '釜山の北には無文土器と大陸文化の世界が広がっています。\nこのまま縄文の範囲を越えて旅立ちますか？',
+      inWarn: (nx, ny) => nx >= 0.14 && nx <= 0.34 && ny <= 0.52 && ny >= 0.44,
+      inTrigger: (nx, ny) => nx >= 0.14 && nx <= 0.34 && ny <= 0.485 && ny >= 0.43
+    },
+    {
+      endingId: 'end_frontier_north',
+      name: 'オホーツク・極北境界',
+      warnText: '⚠ 樺太・千島の北は北方民族の海です。このまま進むと縄文の範囲を越えて旅立ちます。',
+      confirmText: '流氷と極北の海を越え、オホーツクと北方民族の世界へ漕ぎ出しますか？',
+      inWarn: (nx, ny) => (ny <= 0.12 && nx >= 0.62) || (nx >= 0.945 && ny <= 0.24),
+      inTrigger: (nx, ny) => (ny <= 0.095 && nx >= 0.62) || (nx >= 0.962 && ny <= 0.24)
+    },
+    {
+      endingId: 'end_frontier_primorye',
+      name: '日本海・沿海州境界',
+      warnText: '⚠ 佐渡の北西、日本海の先には沿海州の大陸沿岸があります。このまま進むと新たな旅路へ旅立ちます。',
+      confirmText: '日本海を北西へ渡り、対岸の沿海州へと漕ぎ出しますか？',
+      inWarn: (nx, ny) => nx >= 0.35 && nx <= 0.51 && ny <= 0.435 && ny >= 0.25,
+      inTrigger: (nx, ny) => nx >= 0.35 && nx <= 0.465 && ny <= 0.405 && ny >= 0.25
+    },
+    {
+      endingId: 'end_frontier_south',
+      name: 'パイパティローマ・台湾境界',
+      warnText: '⚠ 波照間の南には伝説の島パイパティローマと台湾の海が広がります。このまま進むと旅立ちます。',
+      confirmText: '列島最南端の波照間を越え、伝説の南島と黒潮の源流へ向かいますか？',
+      inWarn: (nx, ny) => (nx <= 0.14 && ny >= 0.955) || (nx <= 0.035 && ny >= 0.87),
+      inTrigger: (nx, ny) => (nx <= 0.14 && ny >= 0.972) || (nx <= 0.022 && ny >= 0.87)
+    },
+    {
+      endingId: 'end_frontier_pacific',
+      name: '黒潮・太平洋境界',
+      warnText: '⚠ 八丈島より南は果てしない太平洋の外洋です。このまま進めば黒潮を越える大航海へ旅立ちます。',
+      confirmText: '伊豆諸島を越え、黒潮に乗って太平洋の彼方へと漕ぎ出しますか？',
+      inWarn: (nx, ny) => nx >= 0.54 && nx <= 0.72 && ny >= 0.65,
+      inTrigger: (nx, ny) => nx >= 0.54 && nx <= 0.72 && ny >= 0.685
+    }
+  ];
+
   return {
     WORLD_SIZE,
     GIMMICK_CELL,
@@ -643,6 +800,8 @@ window.JomonData = (() => {
     NATURAL_LANDMARKS,
     DOGU_DEFS,
     REGION_BOSS_DEFS,
+    ENDING_DEFS,
+    FRONTIER_ZONES,
     CHARMS,
     UPGRADE_POOL,
     EVOLUTIONS,

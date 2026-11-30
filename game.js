@@ -3,8 +3,8 @@
 // =========================================================================
 (() => {
   const {
-    WORLD_SIZE, MURAS, DOGU_DEFS, REGION_BOSS_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS,
-    saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig, isEquipUnlocked
+    WORLD_SIZE, MURAS, DOGU_DEFS, REGION_BOSS_DEFS, ENDING_DEFS, FRONTIER_ZONES, CHARMS, UPGRADE_POOL, EVOLUTIONS,
+    saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig, isEquipUnlocked, isRegionConquered
   } = window.JomonData;
 
   const Audio = window.JomonAudio;
@@ -324,6 +324,8 @@
       defeatedRegionBosses: new Set(),
       akahoyaCleared: false,
       plagueKingCleared: false,
+      frontierWarned: new Set(),
+      frontierDeclinedCooldown: {},
       miniRushTimer: 30,
       rerollsLeft: saveData.rerollLv || 0,
       banishesLeft: saveData.banishLv || 0,
@@ -781,6 +783,28 @@
       p.x = Math.max(400, Math.min(WORLD_SIZE - 400, p.x + (vx / vLen) * p.spd * terrainMult * dt));
       p.y = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + (vy / vLen) * p.spd * terrainMult * dt));
     } else { p.walkTimer = 0; }
+
+    if (!isTourMode && Array.isArray(FRONTIER_ZONES)) {
+      for (const key of Object.keys(state.frontierDeclinedCooldown)) {
+        if (state.frontierDeclinedCooldown[key] > 0) {
+          state.frontierDeclinedCooldown[key] = Math.max(0, state.frontierDeclinedCooldown[key] - dt);
+        }
+      }
+      const nxNow = p.x / WORLD_SIZE, nyNow = p.y / WORLD_SIZE;
+      for (const fz of FRONTIER_ZONES) {
+        if (fz.inTrigger(nxNow, nyNow)) {
+          if ((state.frontierDeclinedCooldown[fz.endingId] || 0) <= 0) {
+            openFrontierConfirmModal(fz);
+            return;
+          }
+        } else if (fz.inWarn(nxNow, nyNow)) {
+          if (!state.frontierWarned.has(fz.endingId)) {
+            state.frontierWarned.add(fz.endingId);
+            UI.showBanner(fz.warnText, 5500);
+          }
+        }
+      }
+    }
 
     if (!isTourMode && state.bossIndex < DOGU_DEFS.length && !state.activeBoss) {
       const bDef = DOGU_DEFS[state.bossIndex];
@@ -1862,7 +1886,72 @@
     buildChoices();
   }
 
-  function endGame(cleared) {
+  function openFrontierConfirmModal(fz) {
+    if (!state || isAnyModalOpen()) return;
+    state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    Audio.seMuraFound();
+    document.getElementById('levelUpTools').innerHTML = '';
+    const modal = document.getElementById('levelUpScreen');
+    modal.querySelector('h2').textContent = `【縄文の境界】${fz.name}`;
+    const list = document.getElementById('choiceList');
+    list.innerHTML = '';
+
+    const descBox = document.createElement('div');
+    descBox.style.cssText = 'font-size:12.5px;color:#e7e5e4;line-height:1.55;margin-bottom:10px;white-space:pre-line;';
+    descBox.textContent = fz.confirmText;
+    list.appendChild(descBox);
+
+    const goBtn = document.createElement('div');
+    goBtn.className = 'choice-item';
+    goBtn.style.borderColor = '#38bdf8';
+    goBtn.innerHTML = `<div style="font-size:14px;font-weight:bold;color:#7dd3fc;">⛵ 境界を越えて旅立つ（エンディングへ）</div><div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;">この探索を終え、新たな歴史の旅路へ進みます</div>`;
+    goBtn.onclick = () => {
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      endGame(true, fz.endingId);
+    };
+
+    const backBtn = document.createElement('div');
+    backBtn.className = 'choice-item';
+    backBtn.innerHTML = `<div style="font-size:14px;font-weight:bold;color:#fde68a;">↩ まだ列島に留まる</div><div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;">縄文列島へ引き返し、探索を続けます</div>`;
+    backBtn.onclick = () => {
+      modal.classList.add('hidden');
+      UI.clearKbChoices();
+      if (!state) return;
+      state.frontierDeclinedCooldown[fz.endingId] = 10.0;
+      state.paused = false;
+      lastTime = performance.now();
+    };
+
+    list.appendChild(goBtn);
+    list.appendChild(backBtn);
+    modal.classList.remove('hidden');
+    UI.registerKbChoices([goBtn, backBtn]);
+  }
+
+  function resolveEndingDef(forcedEndingId = null) {
+    if (forcedEndingId) {
+      return ENDING_DEFS.find(e => e.id === forcedEndingId) || ENDING_DEFS.find(e => e.id === 'end_normal');
+    }
+    const p = state.player;
+    const totalVisited = (state.visitedMurasThisRun ? state.visitedMurasThisRun.size : 0)
+                       + (state.visitedLandmarksThisRun ? state.visitedLandmarksThisRun.size : 0);
+    if (state.akahoyaCleared && state.plagueKingCleared && totalVisited >= 50) {
+      return ENDING_DEFS.find(e => e.id === 'end_true_jomon');
+    }
+    const nx = p.x / WORLD_SIZE, ny = p.y / WORLD_SIZE;
+    if (isRegionConquered('沖縄') && nx < 0.28 && ny > 0.80) {
+      return ENDING_DEFS.find(e => e.id === 'end_kaizuka');
+    }
+    if (isRegionConquered('北海道') && nx > 0.62 && ny < 0.34) {
+      return ENDING_DEFS.find(e => e.id === 'end_zokujomon');
+    }
+    return ENDING_DEFS.find(e => e.id === 'end_normal');
+  }
+
+  function endGame(cleared, forcedEndingId = null) {
     Audio.stopBgm();
     if (cleared) Audio.seEndingClear();
     isUserPaused = false;
@@ -1872,6 +1961,7 @@
     const isTourMode = !!(state.diffConfig && state.diffConfig.isTourMode);
     const sec = Math.floor(state.elapsed);
     const bc = Math.max(1000, Math.round(11000 - sec * 10));
+    const endingDef = cleared ? resolveEndingDef(forcedEndingId) : null;
     let gotFirstDefeatBonus = false;
     if (!isTourMode) {
       saveData.shells += p.shells; saveData.totalDeposited += p.shells;
@@ -1881,7 +1971,12 @@
         saveData.totalDeposited += 500;
         gotFirstDefeatBonus = true;
       }
-      if (cleared) saveData.clearedOnce = true;
+      if (cleared) {
+        saveData.clearedOnce = true;
+        if (endingDef && Array.isArray(saveData.unlockedEndings) && !saveData.unlockedEndings.includes(endingDef.id)) {
+          saveData.unlockedEndings.push(endingDef.id);
+        }
+      }
       save();
     }
 
@@ -1894,16 +1989,12 @@
     document.getElementById('resultScreen').classList.remove('hidden');
 
     const endCanvas = document.getElementById('endingVisualCanvas');
-    if (cleared) {
+    if (cleared && endingDef) {
       endCanvas.classList.remove('hidden');
-      renderStoryIllustration('endingVisualCanvas', 'ending');
-      document.getElementById('resultBadge').textContent = '縄文1万年 踏破 ── 新たな時代の夜明け';
-      document.getElementById('resultTitle').textContent = '黄金の稲穂が揺れる大地へ';
-      document.getElementById('resultStory').textContent =
-        "凍てつく晩期の寒さと『病霊』の試練を潜り抜けた紀元前1,000年──。\n" +
-        "鉛色の雪雲が割れ、西の海を渡ってきた人々から一握りの『籾（イネの種）』が手渡された。\n\n" +
-        "自然と寄り添い、貝塚を築き、土偶に祈りを捧げた1万年の記憶は、\n" +
-        "やがて水田に実る黄金色の稲穂へと受け継がれていく……。（完）";
+      renderStoryIllustration('endingVisualCanvas', endingDef.sprite || 'ending');
+      document.getElementById('resultBadge').textContent = endingDef.badge;
+      document.getElementById('resultTitle').textContent = endingDef.title;
+      document.getElementById('resultStory').textContent = endingDef.story;
     } else if (isTourMode) {
       endCanvas.classList.add('hidden');
       document.getElementById('resultBadge').textContent = '観光モード';
