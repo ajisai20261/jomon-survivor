@@ -299,7 +299,13 @@ window.JomonData = (() => {
     { id: 'boots', category: 'gear', name: '編布の履物', max: 5, desc: '移動速度 +8% / Lv' },
     { id: 'mask', category: 'gear', name: '縄文の土面', max: 5, desc: 'アイテム吸引範囲 +25% / Lv' },
     { id: 'armor', category: 'gear', name: '獣皮の胸当て', max: 5, desc: '被ダメージ軽減（最大60%軽減）' },
-    { id: 'acorn', category: 'gear', name: 'ドングリ団子', max: 5, desc: '最大HP+20・HP+20回復・毒解除' }
+    { id: 'acorn', category: 'gear', name: 'ドングリ団子', max: 5, desc: '最大HP+20・HP+20回復・毒解除' },
+    { id: 'lava', category: 'weapon', name: '火霊の溶岩弾', max: 5, unlockBossId: 'region_akahoya', desc: '着弾地点に継続ダメージの溶岩だまりを生成（弾数・範囲UP）' },
+    { id: 'omiwatari', category: 'weapon', name: '御神渡り', max: 5, unlockBossId: 'region_mishaguji', desc: '周囲へ氷の亀裂が走り貫通ダメージ＋減速（本数UP）' },
+    { id: 'trunk', category: 'weapon', name: '太古の鼻払い', max: 5, unlockBossId: 'region_naumann', desc: '前方へ超強ノックバックの冷気衝撃波を放つ（範囲・威力UP）' },
+    { id: 'jade_barrier', category: 'gear', name: '翡翠の龍鱗結界', max: 5, unlockBossId: 'region_jade_dragon', desc: '一定間隔で被弾を1回無効化する翡翠バリアを展開（反撃衝撃波）' },
+    { id: 'daita_armlet', category: 'gear', name: '巨人の剛腕腕輪', max: 5, unlockBossId: 'region_daita', desc: '会心率 +7% ＆ 会心ダメージ倍率 +15% / Lv' },
+    { id: 'purify_bell', category: 'gear', name: '浄化の呪具鈴', max: 5, unlockBossId: 'region_plague_king', desc: '全武器クールダウン -6% / Lv ＋ HP自然回復＆毒時間短縮' }
   ];
 
   const EVOLUTIONS = [
@@ -316,6 +322,7 @@ window.JomonData = (() => {
     shells: 0, totalDeposited: 0,
     discoveredMuras: ['odai'],
     conqueredRegions: [],
+    unlockedRegionEquips: [],
     doguLevels: {}, equippedDogu: null,
     upgrades: { atk: 0, hp: 0, spd: 0, mag: 0 },
     rerollLv: 0, banishLv: 0, reviveLv: 0,
@@ -327,6 +334,7 @@ window.JomonData = (() => {
   let saveData = Object.assign({}, defaultSave, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
   if (!saveData.discoveredMuras || !saveData.discoveredMuras.length) saveData.discoveredMuras = ['odai'];
   if (!Array.isArray(saveData.conqueredRegions)) saveData.conqueredRegions = [];
+  if (!Array.isArray(saveData.unlockedRegionEquips)) saveData.unlockedRegionEquips = [];
   if (!saveData.doguLevels) saveData.doguLevels = {};
   if (!saveData.upgrades) saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
   if (typeof saveData.rerollLv !== 'number') saveData.rerollLv = 0;
@@ -343,6 +351,7 @@ window.JomonData = (() => {
     saveData.totalDeposited = 0;
     saveData.discoveredMuras = ['odai'];
     saveData.conqueredRegions = [];
+    saveData.unlockedRegionEquips = [];
     saveData.doguLevels = {};
     saveData.equippedDogu = null;
     saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
@@ -498,6 +507,7 @@ window.JomonData = (() => {
       r: 44,
       xpVal: 50,
       shellBonus: 35,
+      unlockEquipId: 'trunk',
       lore: '旧石器〜縄文草創期の記憶を宿す太古の霊獣。野尻湖のほとりに佇む。'
     },
     {
@@ -516,6 +526,7 @@ window.JomonData = (() => {
       r: 48,
       xpVal: 70,
       shellBonus: 45,
+      unlockEquipId: 'daita_armlet',
       lore: '大串貝塚の伝承に語られる貝殻を纏った山岳の巨人。'
     },
     {
@@ -535,6 +546,7 @@ window.JomonData = (() => {
       xpVal: 90,
       shellBonus: 60,
       clearsAkahoya: true,
+      unlockEquipId: 'lava',
       lore: '鬼界カルデラの破局噴火から生まれた火霊。討伐すれば火山灰の災厄が即座に晴れる。'
     },
     {
@@ -553,6 +565,7 @@ window.JomonData = (() => {
       r: 42,
       xpVal: 85,
       shellBonus: 55,
+      unlockEquipId: 'omiwatari',
       lore: '諏訪の石棒に宿る白蛇の古神。聖域を侵す者に石と霊火の裁きを下す。'
     },
     {
@@ -571,6 +584,7 @@ window.JomonData = (() => {
       r: 44,
       xpVal: 95,
       shellBonus: 60,
+      unlockEquipId: 'jade_barrier',
       lore: '糸魚川〜佐渡海峡のヒスイ交易圏を守護する翡翠の龍神。'
     },
     {
@@ -590,9 +604,16 @@ window.JomonData = (() => {
       xpVal: 130,
       shellBonus: 80,
       clearsPlagueMiasma: true,
+      unlockEquipId: 'purify_bell',
       lore: '晩期の寒冷化と疫病の瘴気を統べる災厄の王。倒せば晩期病霊の鈍足瘴気が晴れる。'
     }
   ];
+
+  function isEquipUnlocked(equipId) {
+    const def = UPGRADE_POOL.find(u => u.id === equipId);
+    if (!def || !def.unlockBossId) return true;
+    return Array.isArray(saveData.unlockedRegionEquips) && saveData.unlockedRegionEquips.includes(equipId);
+  }
 
   return {
     WORLD_SIZE,
@@ -606,6 +627,7 @@ window.JomonData = (() => {
     getMuraGroupRegion,
     isRegionConquered,
     getEquipmentMaxLevel,
+    isEquipUnlocked,
     getKaizukaInfo,
     getActiveDifficultyConfig,
     MURAS,

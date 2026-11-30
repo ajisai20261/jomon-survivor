@@ -21,8 +21,8 @@ window.JomonUI = (() => {
   ];
 
   // 装備スロットカテゴリ定義（上段5枠：武器・相棒 / 下段5枠：補助・防具・どんぐり）
-  const WEAPON_SLOT_IDS = ['spear', 'sword', 'axe', 'sling', 'doki', 'bow', 'dog'];
-  const GEAR_SLOT_IDS = ['canoe_gear', 'boots', 'mask', 'armor', 'acorn'];
+  const WEAPON_SLOT_IDS = ['spear', 'sword', 'axe', 'sling', 'doki', 'bow', 'dog', 'lava', 'omiwatari', 'trunk'];
+  const GEAR_SLOT_IDS = ['canoe_gear', 'boots', 'mask', 'armor', 'acorn', 'jade_barrier', 'daita_armlet', 'purify_bell'];
   const MAX_EQUIP_SLOTS = 5;
 
   const EQUIP_ICON_MAP = {
@@ -34,11 +34,17 @@ window.JomonUI = (() => {
     evo_doki: 'dogu_flame',
     bow: 'icon_bow',
     dog: 'jomon_dog',
+    lava: 'icon_lava',
+    omiwatari: 'icon_omiwatari',
+    trunk: 'icon_trunk',
     canoe_gear: 'icon_canoe_gear',
     boots: 'icon_boots',
     mask: 'icon_mask',
     armor: 'icon_armor',
-    acorn: 'icon_acorn_dango'
+    acorn: 'icon_acorn_dango',
+    jade_barrier: 'icon_jade_barrier',
+    daita_armlet: 'icon_daita_armlet',
+    purify_bell: 'icon_purify_bell'
   };
 
   let selectedChar = 'boy';

@@ -4,7 +4,7 @@
 (() => {
   const {
     WORLD_SIZE, MURAS, DOGU_DEFS, REGION_BOSS_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS,
-    saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig
+    saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig, isEquipUnlocked
   } = window.JomonData;
 
   const Audio = window.JomonAudio;
@@ -87,6 +87,12 @@
       mask: 'icon_mask',
       armor: 'icon_armor',
       acorn: 'icon_acorn_dango',
+      lava: 'icon_lava',
+      omiwatari: 'icon_omiwatari',
+      trunk: 'icon_trunk',
+      jade_barrier: 'icon_jade_barrier',
+      daita_armlet: 'icon_daita_armlet',
+      purify_bell: 'icon_purify_bell',
       spirit_feast: 'icon_acorn_dango'
     };
     const key = keyMap[upgradeId];
@@ -329,6 +335,7 @@
         lv: 1, xp: 0, nextXp: 5, shells: 0,
         obsidianBuff: 0, canoeBuff: 0,
         portableCanoeFuel: 0, portableCanoeDepleted: false,
+        jadeBarrierReady: false, jadeBarrierCd: 0, purifyHealTick: 0,
         weapons: {
           spear: isBoy ? 1 : 0,
           sword: 0,
@@ -337,16 +344,22 @@
           doki: isBoy ? 0 : 1,
           bow: isBoy ? 1 : 0,
           dog: 0,
+          lava: 0,
+          omiwatari: 0,
+          trunk: 0,
           canoe_gear: 0,
           boots: 0,
           mask: 0,
           armor: 0,
-          acorn: 0
+          acorn: 0,
+          jade_barrier: 0,
+          daita_armlet: 0,
+          purify_bell: 0
         },
-        timers: { spear: 0, sword: 0, axe: 0, sling: 0, bow: 0, dokiAngle: 0 },
+        timers: { spear: 0, sword: 0, axe: 0, sling: 0, bow: 0, dokiAngle: 0, lava: 0.4, omiwatari: 0.5, trunk: 0.3 },
         dogu: eqDef ? { ...eqDef, lv: eqLv, timer: 1.5 } : null
       },
-      enemies: [], dyingEnemies: [], projectiles: [], enemyProjectiles: [], pickups: [], effects: [],
+      enemies: [], dyingEnemies: [], projectiles: [], enemyProjectiles: [], pickups: [], effects: [], lavaZones: [],
       spawnTimer: 0.8, bossIndex: 0, activeBoss: null
     };
 
@@ -483,6 +496,28 @@
     const p = state.player;
     if (state.diffConfig && state.diffConfig.isTourMode) return;
     if (p.invuln > 0) return;
+
+    const jadeLv = p.weapons.jade_barrier || 0;
+    if (jadeLv > 0 && p.jadeBarrierReady) {
+      p.jadeBarrierReady = false;
+      p.jadeBarrierCd = Math.max(4.5, 11.5 - jadeLv * 1.2);
+      p.invuln = 0.65;
+      state.shake = Math.max(state.shake, 5);
+      Audio.seHit(true, true);
+      state.effects.push({ type: 'ring', x: p.x, y: p.y, r: 165, color: '#34d399', life: 0.45 });
+      state.effects.push({ type: 'dmg', x: p.x, y: p.y - 28, text: '翡翠結界!', color: '#34d399', life: 0.85 });
+      const counterDmg = 25 + jadeLv * 12;
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < 165 + e.r) {
+          const ka = Math.atan2(e.y - p.y, e.x - p.x);
+          damageEnemy(state, e, counterDmg, true, Math.cos(ka) * 420, Math.sin(ka) * 420);
+        }
+      }
+      return;
+    }
+
     const armorCut = Math.min(0.60, (p.weapons.armor || 0) * 0.12);
     const charmCut = state.runCharms.has('dogu_fragment') ? 0.80 : 1.0;
     const enemyAtkMult = (state && state.diffConfig) ? state.diffConfig.enemyAtkMult : 1.0;
@@ -493,7 +528,8 @@
     Audio.sePlayerHurt();
 
     if (poisonSec > 0) {
-      p.poisonTimer = Math.max(p.poisonTimer, poisonSec);
+      const bellPoisonCut = Math.max(0.35, 1 - (p.weapons.purify_bell || 0) * 0.12);
+      p.poisonTimer = Math.max(p.poisonTimer, poisonSec * bellPoisonCut);
       p.poisonDps = Math.max(p.poisonDps, poisonDps * (1 - armorCut * 0.7));
       state.effects.push({ type: 'dmg', x: p.x, y: p.y - 26, text: '毒を受けた！', color: '#c084fc', life: 0.9 });
     }
@@ -551,6 +587,21 @@
     }
 
     if (state.elapsed >= 1000) { state.elapsed = 1000; endGame(true); return; }
+
+    if ((p.weapons.jade_barrier || 0) > 0 && !p.jadeBarrierReady) {
+      p.jadeBarrierCd -= dt;
+      if (p.jadeBarrierCd <= 0) {
+        p.jadeBarrierReady = true;
+        state.effects.push({ type: 'ring', x: p.x, y: p.y, r: 48, color: '#34d399', life: 0.3 });
+      }
+    }
+    if ((p.weapons.purify_bell || 0) > 0 && p.hp < p.maxHp) {
+      p.purifyHealTick = (p.purifyHealTick || 0) + dt;
+      if (p.purifyHealTick >= 1.0) {
+        p.purifyHealTick -= 1.0;
+        p.hp = Math.min(p.maxHp, p.hp + 0.6 + p.weapons.purify_bell * 0.45);
+      }
+    }
 
     if (state.pendingDoguMenuTimer > 0) {
       state.pendingDoguMenuTimer -= dt;
@@ -1674,6 +1725,7 @@
       });
 
       const avail = UPGRADE_POOL.filter(u => {
+        if (!isEquipUnlocked(u.id)) return false;
         if (state.banishedIds.has(u.id)) return false;
         const curLv = p.weapons[u.id] || 0;
         const maxLv = getEquipmentMaxLevel(u.id);
@@ -1753,6 +1805,9 @@
             } else if (u.id === 'canoe_gear') {
               p.portableCanoeDepleted = false;
               p.portableCanoeFuel = getPortableCanoeMaxFuel(p.weapons.canoe_gear);
+            } else if (u.id === 'jade_barrier' && lv === 0) {
+              p.jadeBarrierReady = true;
+              p.jadeBarrierCd = 0;
             }
           }
           toolsBox.innerHTML = '';

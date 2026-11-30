@@ -186,6 +186,27 @@ window.JomonRender = (() => {
 
     World.renderWorldObjects(ctx, state, camX, camY, vW, vH, sea, isAkahoya, isLate);
 
+    if (state.lavaZones && state.lavaZones.length > 0) {
+      for (const lz of state.lavaZones) {
+        const sx = lz.x - camX, sy = lz.y - camY;
+        if (sx < -lz.r - 20 || sx > vW + lz.r + 20 || sy < -lz.r - 20 || sy > vH + lz.r + 20) continue;
+        const alpha = Math.min(1, lz.life / 0.6);
+        const pulse = 1 + Math.sin(sec * 8 + lz.x) * 0.05;
+        ctx.save();
+        ctx.globalAlpha = 0.45 * alpha;
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath(); ctx.arc(sx, sy, lz.r * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.65 * alpha;
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath(); ctx.arc(sx, sy, lz.r * 0.58 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.7 * alpha;
+        ctx.beginPath(); ctx.arc(sx, sy, lz.r * pulse, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     for (const pk of state.pickups) {
       const sx = pk.x - camX, sy = pk.y - camY;
       if (sx < -30 || sx > vW + 30 || sy < -30 || sy > vH + 30) continue;
@@ -442,6 +463,19 @@ window.JomonRender = (() => {
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.7)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(pCx, pCy, 31 + Math.sin(sec * 10) * 3, 0, Math.PI * 2); ctx.stroke();
     }
+    if ((p.weapons.jade_barrier || 0) > 0 && p.jadeBarrierReady) {
+      const rB = 34 + Math.sin(sec * 5) * 2;
+      ctx.save();
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 3;
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+      ctx.beginPath(); ctx.arc(pCx, pCy, rB, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const gx = pCx + Math.cos(sec * 3.2) * rB;
+      const gy = pCy + Math.sin(sec * 3.2) * rB;
+      ctx.fillStyle = '#a7f3d0';
+      ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
 
     const selChar = UI.getSelectedChar();
     const canoeSpriteKey = selChar === 'girl' ? 'girl_canoe' : 'boy_canoe';
@@ -573,6 +607,50 @@ window.JomonRender = (() => {
             ctx.restore();
           }
         }
+        ctx.restore();
+      } else if (ef.type === 'omiwatari_crack') {
+        const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.48));
+        const sx1 = ef.x1 - camX, sy1 = ef.y1 - camY;
+        const sx2 = ef.x2 - camX, sy2 = ef.y2 - camY;
+        const curX = sx1 + (sx2 - sx1) * Math.min(1, progress * 1.6);
+        const curY = sy1 + (sy2 - sy1) * Math.min(1, progress * 1.6);
+        const dx = curX - sx1, dy = curY - sy1;
+        const len = Math.hypot(dx, dy);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - progress * 0.85);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx1, sy1);
+        const segs = 6;
+        const perpX = len > 0 ? -dy / len : 0, perpY = len > 0 ? dx / len : 0;
+        for (let s = 1; s <= segs; s++) {
+          const t = s / segs;
+          const jit = (s === segs) ? 0 : ((s % 2 === 0 ? 1 : -1) * 9);
+          ctx.lineTo(sx1 + dx * t + perpX * jit, sy1 + dy * t + perpY * jit);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.restore();
+      } else if (ef.type === 'trunk_sweep') {
+        const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.28));
+        const sx = ef.x - camX, sy = ef.y - camY;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - progress * 0.9);
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.26)';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.arc(sx, sy, ef.radius * (0.45 + progress * 0.65), ef.angle - ef.halfArc, ef.angle + ef.halfArc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, ef.radius * (0.55 + progress * 0.55), ef.angle - ef.halfArc, ef.angle + ef.halfArc);
+        ctx.stroke();
         ctx.restore();
       } else if (ef.type === 'boss_aoe') {
         const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.85));

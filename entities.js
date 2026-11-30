@@ -298,9 +298,11 @@ window.JomonEntities = (() => {
     const p = state.player;
     const obsAtk = p.obsidianBuff > 0 ? 1.5 : 1.0;
     const obsCrit = p.obsidianBuff > 0 ? 0.25 : 0;
+    const armletLv = p.weapons.daita_armlet || 0;
     const charmMult = (isSpiritMagic && state.runCharms.has('boar_tusk')) ? 1.25 : 1.0;
-    const isCrit = Math.random() < (p.crit + obsCrit);
-    const finalDmg = Math.max(1, Math.round(dmg * p.atkMult * obsAtk * charmMult * (isCrit ? 1.6 : 1)));
+    const isCrit = Math.random() < (p.crit + obsCrit + armletLv * 0.07);
+    const critMult = 1.6 + armletLv * 0.15;
+    const finalDmg = Math.max(1, Math.round(dmg * p.atkMult * obsAtk * charmMult * (isCrit ? critMult : 1)));
     e.hp -= finalDmg;
     e.flashTimer = 0.11;
 
@@ -387,18 +389,36 @@ window.JomonEntities = (() => {
           const bonus = e.shellBonus || 40;
           p.shells += bonus;
           saveData.shells += bonus;
+          const rDef = REGION_BOSS_DEFS.find(r => r.id === e.regionBossId);
+          let unlockMsg = '';
+          if (rDef && rDef.unlockEquipId) {
+            const eqId = rDef.unlockEquipId;
+            const firstUnlock = !saveData.unlockedRegionEquips.includes(eqId);
+            if (firstUnlock) saveData.unlockedRegionEquips.push(eqId);
+            const eqPool = window.JomonData.UPGRADE_POOL.find(u => u.id === eqId);
+            const eqName = eqPool ? eqPool.name : eqId;
+            if ((p.weapons[eqId] || 0) === 0) {
+              const catIds = window.JomonData.UPGRADE_POOL.filter(u => u.category === (eqPool ? eqPool.category : 'weapon')).map(u => u.id);
+              const ownedCnt = catIds.filter(id => (p.weapons[id] || 0) > 0).length;
+              if (ownedCnt < 5) {
+                p.weapons[eqId] = 1;
+                if (eqId === 'jade_barrier') { p.jadeBarrierReady = true; p.jadeBarrierCd = 0; }
+              }
+            }
+            unlockMsg = firstUnlock ? `＆新装備「${eqName}」解禁！` : `（「${eqName}」強化可能）`;
+          }
           save();
           if (e.regionBossId === 'region_akahoya') {
             state.akahoyaCleared = true;
-            UI.showMajorCutin('CALAMITY CLEARED', 'アカホヤの火霊 討伐', '火山灰の災厄が即座に晴れ、空が澄み渡った！', false, 3800);
-            UI.showBanner(`【災厄鎮静】アカホヤの火霊を討伐！火山灰ダメージ解消＆貝殻+${bonus}`, 5000);
+            UI.showMajorCutin('CALAMITY CLEARED', 'アカホヤの火霊 討伐', `火山灰の災厄が即座に晴れた！${unlockMsg}`, false, 3800);
+            UI.showBanner(`【災厄鎮静】アカホヤの火霊を討伐！火山灰解消＆貝殻+${bonus}${unlockMsg}`, 5200);
           } else if (e.regionBossId === 'region_plague_king') {
             state.plagueKingCleared = true;
-            UI.showMajorCutin('MIASMA PURIFIED', '病霊の王 討伐', '晩期病霊の鈍足瘴気が霧散した！', false, 3800);
-            UI.showBanner(`【疫病浄化】病霊の王を討伐！病霊の鈍足瘴気解消＆貝殻+${bonus}`, 5000);
+            UI.showMajorCutin('MIASMA PURIFIED', '病霊の王 討伐', `晩期病霊の鈍足瘴気が霧散した！${unlockMsg}`, false, 3800);
+            UI.showBanner(`【疫病浄化】病霊の王を討伐！鈍足瘴気解消＆貝殻+${bonus}${unlockMsg}`, 5200);
           } else {
-            UI.showMajorCutin('REGIONAL BOSS SLAIN', `${e.name} 討伐`, `地域の伝承に刻まれる強敵を退けた！（貝殻+${bonus}）`, false, 3400);
-            UI.showBanner(`【地域ボス撃破】${e.name} を倒した！貝殻+${bonus}`, 4500);
+            UI.showMajorCutin('REGIONAL BOSS SLAIN', `${e.name} 討伐`, `貝殻+${bonus} ${unlockMsg}`, false, 3600);
+            UI.showBanner(`【地域ボス撃破】${e.name} を倒した！貝殻+${bonus}${unlockMsg}`, 5000);
           }
           return;
         }
@@ -1054,12 +1074,14 @@ window.JomonEntities = (() => {
     const p = state.player;
     const w = p.weapons;
     const t = p.timers;
+    const bellCdMult = Math.max(0.55, 1 - (w.purify_bell || 0) * 0.06);
+    const wDt = dt / bellCdMult;
     const target = getNearestEnemy(state);
     const aimAng = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.lastMoveAng;
 
     if (w.spear > 0) {
       const isEvo = state.evolutions.has('evo_spear');
-      t.spear -= dt;
+      t.spear -= wDt;
       if (t.spear <= 0) {
         t.spear = isEvo ? 0.42 : Math.max(0.55, 1.05 - w.spear * 0.08);
         const reach = isEvo ? 235 : 118 + w.spear * 18;
@@ -1091,7 +1113,7 @@ window.JomonEntities = (() => {
 
     if (w.sword > 0) {
       const isEvo = state.evolutions.has('evo_sword');
-      t.sword -= dt;
+      t.sword -= wDt;
       if (t.sword <= 0) {
         t.sword = isEvo ? 0.48 : Math.max(0.65, 1.15 - w.sword * 0.08);
         const radius = isEvo ? 185 : 105 + w.sword * 14;
@@ -1131,7 +1153,7 @@ window.JomonEntities = (() => {
 
     if (w.axe > 0) {
       const isEvo = state.evolutions.has('evo_axe');
-      t.axe -= dt;
+      t.axe -= wDt;
       if (t.axe <= 0) {
         t.axe = isEvo ? 0.68 : Math.max(0.85, 1.45 - w.axe * 0.10);
         const cnt = isEvo ? 4 : Math.min(4, 1 + Math.floor((w.axe + 1) / 2));
@@ -1157,7 +1179,7 @@ window.JomonEntities = (() => {
 
     if (w.sling > 0) {
       const isEvo = state.evolutions.has('evo_sling');
-      t.sling -= dt;
+      t.sling -= wDt;
       if (t.sling <= 0) {
         t.sling = isEvo ? 0.36 : Math.max(0.42, 0.88 - w.sling * 0.08);
         const cnt = isEvo ? 5 : (w.sling >= 4 ? 2 : 1);
@@ -1196,7 +1218,7 @@ window.JomonEntities = (() => {
 
     if (w.bow > 0 && target) {
       const isEvo = state.evolutions.has('evo_bow');
-      t.bow -= dt;
+      t.bow -= wDt;
       if (t.bow <= 0) {
         t.bow = isEvo ? 0.52 : Math.max(0.60, 1.15 - w.bow * 0.09);
         const cnt = isEvo ? 3 : (w.bow >= 3 ? 2 : 1);
@@ -1211,6 +1233,104 @@ window.JomonEntities = (() => {
             pierce: isEvo ? 5 : 1 + Math.floor(w.bow / 2),
             homing: isEvo, isSpiritMagic: isEvo, knockback: 160, life: 1.4
           });
+        }
+      }
+    }
+
+    // 新武器1：火霊の溶岩弾（着弾地点に継続ダメージの溶岩だまりを生成）
+    if (w.lava > 0) {
+      t.lava -= wDt;
+      if (t.lava <= 0) {
+        t.lava = Math.max(1.3, 2.5 - w.lava * 0.2);
+        const cnt = 1 + Math.floor(w.lava / 2);
+        const zoneR = 54 + w.lava * 8;
+        const zoneDmg = 13 + w.lava * 5;
+        Audio.seShoot('axe');
+        if (!state.lavaZones) state.lavaZones = [];
+        for (let i = 0; i < cnt; i++) {
+          let tx = p.x + Math.cos(aimAng + (i - (cnt - 1) / 2) * 0.6) * 140;
+          let ty = p.y + Math.sin(aimAng + (i - (cnt - 1) / 2) * 0.6) * 140;
+          if (state.enemies.length > 0) {
+            const nearby = state.enemies.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < 380);
+            if (nearby.length > 0) {
+              const pick = nearby[(i === 0 && target) ? 0 : Math.floor(Math.random() * nearby.length)];
+              if (i === 0 && target) { tx = target.x; ty = target.y; }
+              else { tx = pick.x; ty = pick.y; }
+            }
+          }
+          state.lavaZones.push({ x: tx, y: ty, r: zoneR, dmg: zoneDmg, tick: 0.05, life: 3.4, maxLife: 3.4 });
+          state.effects.push({ type: 'ring', x: tx, y: ty, r: zoneR * 0.7, color: '#fb923c', life: 0.35 });
+        }
+      }
+    }
+
+    if (state.lavaZones && state.lavaZones.length > 0) {
+      for (let i = state.lavaZones.length - 1; i >= 0; i--) {
+        const lz = state.lavaZones[i];
+        lz.life -= dt;
+        if (lz.life <= 0) { state.lavaZones.splice(i, 1); continue; }
+        lz.tick -= dt;
+        if (lz.tick <= 0) {
+          lz.tick = 0.42;
+          for (let j = state.enemies.length - 1; j >= 0; j--) {
+            const e = state.enemies[j];
+            if (Math.hypot(e.x - lz.x, e.y - lz.y) <= lz.r + e.r) {
+              damageEnemy(state, e, lz.dmg, true, 0, 0);
+            }
+          }
+        }
+      }
+    }
+
+    // 新武器2：御神渡り（周囲へ氷の亀裂が走り貫通ダメージ＋減速、Lvで本数UP）
+    if (w.omiwatari > 0) {
+      t.omiwatari -= wDt;
+      if (t.omiwatari <= 0) {
+        t.omiwatari = Math.max(1.15, 2.2 - w.omiwatari * 0.18);
+        const cnt = 1 + w.omiwatari;
+        const reach = 250 + w.omiwatari * 28;
+        const crackDmg = 24 + w.omiwatari * 8;
+        Audio.seSlash(true, false);
+        for (let i = 0; i < cnt; i++) {
+          const a = aimAng + (Math.PI * 2 / cnt) * i;
+          const x2 = p.x + Math.cos(a) * reach;
+          const y2 = p.y + Math.sin(a) * reach;
+          state.effects.push({ type: 'omiwatari_crack', x1: p.x, y1: p.y, x2, y2, life: 0.48, maxLife: 0.48 });
+          for (let j = state.enemies.length - 1; j >= 0; j--) {
+            const e = state.enemies[j];
+            if (distPointToSeg(e.x, e.y, p.x, p.y, x2, y2) <= 26 + e.r) {
+              damageEnemy(state, e, crackDmg, true, Math.cos(a) * 180, Math.sin(a) * 180);
+              if (!e.isBoss) e.hitStun = Math.max(e.hitStun || 0, 0.25);
+            }
+          }
+        }
+      }
+    }
+
+    // 新武器3：太古の鼻払い（超強ノックバックの冷気衝撃波）
+    if (w.trunk > 0) {
+      t.trunk -= wDt;
+      if (t.trunk <= 0) {
+        t.trunk = Math.max(1.05, 1.95 - w.trunk * 0.16);
+        const radius = 148 + w.trunk * 22;
+        const halfArc = Math.min(Math.PI, 0.92 + w.trunk * 0.10);
+        const dmg = 22 + w.trunk * 7;
+        const kbForce = 680 + w.trunk * 90;
+        Audio.seSlash(false, true);
+        state.effects.push({ type: 'trunk_sweep', x: p.x, y: p.y, angle: aimAng, radius, halfArc, life: 0.28, maxLife: 0.28 });
+        for (let j = state.enemies.length - 1; j >= 0; j--) {
+          const e = state.enemies[j];
+          const dx = e.x - p.x, dy = e.y - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d < radius + e.r) {
+            let diffA = Math.atan2(dy, dx) - aimAng;
+            while (diffA > Math.PI) diffA -= Math.PI * 2;
+            while (diffA < -Math.PI) diffA += Math.PI * 2;
+            if (Math.abs(diffA) <= halfArc + 0.2) {
+              const kbAng = Math.atan2(dy, dx);
+              damageEnemy(state, e, dmg, false, Math.cos(kbAng) * kbForce, Math.sin(kbAng) * kbForce);
+            }
+          }
         }
       }
     }

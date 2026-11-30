@@ -156,6 +156,7 @@ window.JomonAssets = (() => {
       'proj_spear', 'proj_evo_spear', 'proj_stone', 'proj_arrow', 'proj_evo_bow', 'proj_stone_axe',
       'icon_spear', 'icon_sword', 'icon_sling', 'icon_bow', 'icon_canoe_gear',
       'icon_boots', 'icon_mask', 'icon_armor', 'icon_acorn_dango',
+      'icon_lava', 'icon_omiwatari', 'icon_trunk', 'icon_jade_barrier', 'icon_daita_armlet', 'icon_purify_bell',
       'hut', 'fire', 'smoke', 'doki', 'old_pot', 'shell', 'acorn', 'meat', 'chestnut_full', 'chestnut_empty', 'obsidian', 'canoe_dock',
       'tree_broadleaf', 'tree_conifer',
       'story_prologue', 'story_ending',
