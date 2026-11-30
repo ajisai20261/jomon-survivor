@@ -30,15 +30,34 @@ window.JomonEntities = (() => {
 
   const LATE_ENEMY_TYPES = [
     BYOREI_TYPE,
-    { sprite: 'bear', hp: 115, spd: 76, r: 24, size: 74, xp: 4, shell: 0.40, kb: 0.30 },
-    { sprite: 'wolf', hp: 52, spd: 118, r: 15, size: 50, xp: 2, shell: 0.24, kb: 0.78 }
+    BYOREI_TYPE,
+    { sprite: 'wolf', hp: 52, spd: 118, r: 15, size: 50, xp: 2, shell: 0.24, kb: 0.78 },
+    { sprite: 'boar', hp: 62, spd: 96, r: 17, size: 54, xp: 2, shell: 0.26, kb: 0.68 },
+    { sprite: 'serow', hp: 82, spd: 92, r: 18, size: 58, xp: 3, shell: 0.32, kb: 0.44 },
+    { sprite: 'bear', hp: 115, spd: 76, r: 24, size: 74, xp: 4, shell: 0.40, kb: 0.30 }
   ];
+
+  const MONKEY_TYPE = {
+    sprite: 'monkey', hp: 19, spd: 112, r: 14, size: 46, xp: 1, shell: 0.15, kb: 0.80
+  };
+
+  const SEROW_TYPE = {
+    sprite: 'serow', hp: 46, spd: 86, r: 17, size: 58, xp: 2, shell: 0.25, kb: 0.45
+  };
 
   const MARINE_ENEMY_TYPES = [
     { sprite: 'jellyfish', hp: 24, spd: 74, r: 16, size: 50, xp: 2, shell: 0.22, kb: 0.75, isJellyfish: true, isMarine: true },
     { sprite: 'shark', hp: 46, spd: 96, r: 19, size: 62, xp: 2, shell: 0.28, kb: 0.45, isShark: true, isMarine: true },
     { sprite: 'orca', hp: 72, spd: 88, r: 23, size: 72, xp: 3, shell: 0.36, kb: 0.32, isMarine: true }
   ];
+
+  const SEA_TURTLE_TYPE = {
+    sprite: 'sea_turtle', hp: 48, spd: 68, r: 18, size: 56, xp: 2, shell: 0.26, kb: 0.35, isMarine: true
+  };
+
+  const STINGRAY_TYPE = {
+    sprite: 'stingray', hp: 30, spd: 94, r: 16, size: 54, xp: 2, shell: 0.22, kb: 0.65, isJellyfish: true, isMarine: true
+  };
 
   const SEA_LION_TYPE = {
     sprite: 'sea_lion', hp: 54, spd: 86, r: 21, size: 66, xp: 3, shell: 0.32, kb: 0.38, isMarine: true
@@ -143,49 +162,67 @@ window.JomonEntities = (() => {
 
     let t;
     if (forcedSprite) {
-      const allKnown = [...ENEMY_TYPES, BROWN_BEAR_TYPE, MAMUSHI_TYPE, HABU_TYPE, BYOREI_TYPE, ...MARINE_ENEMY_TYPES, SEA_LION_TYPE, DEER_TYPE, DOLPHIN_TYPE];
+      const allKnown = [
+        ...ENEMY_TYPES, BROWN_BEAR_TYPE, MONKEY_TYPE, SEROW_TYPE, MAMUSHI_TYPE, HABU_TYPE, BYOREI_TYPE,
+        ...MARINE_ENEMY_TYPES, SEA_TURTLE_TYPE, STINGRAY_TYPE, SEA_LION_TYPE, DEER_TYPE, DOLPHIN_TYPE
+      ];
       t = allKnown.find(item => item.sprite === forcedSprite) || DEER_TYPE;
     } else if (inWater) {
-      if (Math.random() < 0.24) {
+      if (Math.random() < 0.22) {
         t = DOLPHIN_TYPE;
+      } else if (sec >= 200 && Math.random() < 0.09) {
+        t = MARINE_ENEMY_TYPES[2]; // シャチは希少枠
       } else {
-        const marinePool = MARINE_ENEMY_TYPES.filter(item => sec >= 200 || item.sprite !== 'orca');
-        if (sec >= 200 && isTohokuOrNorth) marinePool.push(SEA_LION_TYPE);
+        const marinePool = [
+          MARINE_ENEMY_TYPES[0], MARINE_ENEMY_TYPES[0],
+          MARINE_ENEMY_TYPES[1], MARINE_ENEMY_TYPES[1],
+          SEA_TURTLE_TYPE, SEA_TURTLE_TYPE,
+          STINGRAY_TYPE, STINGRAY_TYPE
+        ];
+        if (sec >= 200 && isTohokuOrNorth) marinePool.push(SEA_LION_TYPE, SEA_LION_TYPE);
         t = marinePool[Math.floor(Math.random() * marinePool.length)];
       }
     } else {
-      const deerRate = elev < 0.34 ? 0.28 : 0.16;
+      const deerRate = elev < 0.34 ? 0.26 : 0.14;
       if (Math.random() < deerRate) {
         t = DEER_TYPE;
       } else if (isLate) {
         const latePool = LATE_ENEMY_TYPES.map(item => (item.sprite === 'bear' && isHokkaido) ? { ...BROWN_BEAR_TYPE, hp: 135, spd: 78 } : item);
         t = latePool[Math.floor(Math.random() * latePool.length)];
       } else if (sec < 100) {
-        // 草創期：イノシシ・オオカミ中心（平地はオオカミ多め）
-        const earlyPool = elev < 0.34 ? [ENEMY_TYPES[0], ENEMY_TYPES[1], ENEMY_TYPES[1]] : [ENEMY_TYPES[0], ENEMY_TYPES[1]];
+        // 草創期：イノシシ・オオカミ中心（平地はオオカミ多め、森林はサルも混ざる）
+        const earlyPool = elev < 0.34
+          ? [ENEMY_TYPES[0], ENEMY_TYPES[1], ENEMY_TYPES[1]]
+          : [ENEMY_TYPES[0], ENEMY_TYPES[1], ...(isHokkaido ? [] : [MONKEY_TYPE])];
         t = earlyPool[Math.floor(Math.random() * earlyPool.length)];
       } else {
-        // 早期以降：地域・地形・時代に応じて段階的に出現
+        // 早期以降：クマを希少枠にし、ニホンザル（森・丘）・カモシカ（山岳）を中心に配置
         const bearType = isHokkaido ? BROWN_BEAR_TYPE : ENEMY_TYPES[2];
         const snakeType = isOkinawaAmami ? HABU_TYPE : MAMUSHI_TYPE;
-        const pool = [ENEMY_TYPES[0], ENEMY_TYPES[1], bearType, snakeType];
-
-        // 地形（バイオーム）による重み付け
-        if (elev >= 0.42) {
-          pool.push(bearType, bearType); // 山岳はクマ多め
-        } else if (elev >= 0.34) {
-          pool.push(ENEMY_TYPES[0], snakeType); // 森林はイノシシ・ヘビ多め
+        const bearChance = elev >= 0.42 ? 0.10 : (elev >= 0.34 ? 0.06 : 0.03);
+        if (Math.random() < bearChance) {
+          t = bearType;
         } else {
-          pool.push(ENEMY_TYPES[1], ENEMY_TYPES[1]); // 平地はオオカミ多め
-        }
+          const pool = [ENEMY_TYPES[0], ENEMY_TYPES[1], snakeType];
 
-        // 後期（680〜840秒）：オオカミの群れ＆まれに病霊の前兆
-        if (sec >= 680) {
-          pool.push(ENEMY_TYPES[1]);
-          if (Math.random() < 0.12) pool.push(BYOREI_TYPE);
-        }
+          if (elev >= 0.42) {
+            if (!isHokkaido) pool.push(SEROW_TYPE, SEROW_TYPE, MONKEY_TYPE);
+            else pool.push(ENEMY_TYPES[0], ENEMY_TYPES[1]);
+          } else if (elev >= 0.34) {
+            pool.push(ENEMY_TYPES[0], snakeType);
+            if (!isHokkaido) pool.push(MONKEY_TYPE, MONKEY_TYPE);
+          } else {
+            pool.push(ENEMY_TYPES[1], ENEMY_TYPES[1]);
+            if (!isHokkaido) pool.push(MONKEY_TYPE);
+          }
 
-        t = pool[Math.floor(Math.random() * pool.length)];
+          if (sec >= 680) {
+            pool.push(ENEMY_TYPES[1]);
+            if (Math.random() < 0.14) pool.push(BYOREI_TYPE);
+          }
+
+          t = pool[Math.floor(Math.random() * pool.length)];
+        }
       }
     }
 

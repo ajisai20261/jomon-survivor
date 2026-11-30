@@ -149,7 +149,7 @@ window.JomonAssets = (() => {
 
     const externalKeys = [
       'boy', 'girl', 'boy_canoe', 'girl_canoe', 'raider_boy', 'raider_girl',
-      'boar', 'wolf', 'jomon_dog', 'bear', 'brown_bear', 'deer', 'orca', 'whale', 'sea_lion', 'jellyfish', 'shark', 'dolphin', 'mamushi', 'habu', 'byorei',
+      'boar', 'wolf', 'jomon_dog', 'bear', 'brown_bear', 'deer', 'monkey', 'serow', 'orca', 'whale', 'sea_lion', 'jellyfish', 'shark', 'dolphin', 'sea_turtle', 'stingray', 'mamushi', 'habu', 'byorei',
       'boss_boar', 'boss_heart', 'boss_shell', 'boss_flame', 'boss_shakoki',
       'boss_reg_naumann', 'boss_reg_daita', 'boss_reg_akahoya', 'boss_reg_mishaguji', 'boss_reg_jade_dragon', 'boss_reg_plague_king',
       'dogu_boar', 'dogu_heart', 'dogu_shell', 'dogu_flame', 'dogu_shakoki',
