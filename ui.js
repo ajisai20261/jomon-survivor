@@ -3,7 +3,7 @@
 // =========================================================================
 window.JomonUI = (() => {
   const {
-    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
+    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, REGION_BOSS_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
     DIFFICULTY_TIERS,
     getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel, getKaizukaInfo, getActiveDifficultyConfig,
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
@@ -622,7 +622,10 @@ window.JomonUI = (() => {
     const bossHud = document.getElementById('bossHud');
     if (state.activeBoss) {
       bossHud.classList.remove('hidden');
-      document.getElementById('bossName').textContent = `${state.activeBoss.name}（${p.dogu ? p.dogu.name + ' Lv.' + p.dogu.lv : '土偶未装備'}）`;
+      const bossLabel = state.activeBoss.isRegionBoss
+        ? `${state.activeBoss.name}【地域ボス】`
+        : `${state.activeBoss.name}（${p.dogu ? p.dogu.name + ' Lv.' + p.dogu.lv : '土偶未装備'}）`;
+      document.getElementById('bossName').textContent = bossLabel;
       document.getElementById('bossHpBar').style.width = `${Math.max(0, (state.activeBoss.hp / state.activeBoss.maxHp) * 100)}%`;
     } else {
       bossHud.classList.add('hidden');
@@ -709,6 +712,25 @@ window.JomonUI = (() => {
       }
       mctx.fillStyle = found ? '#38bdf8' : (mState === 'ruin' ? '#78716c' : '#fbbf24');
       mctx.beginPath(); mctx.arc(mx, my, (found ? 2.6 : 2.2) * rScale, 0, Math.PI * 2); mctx.fill();
+    }
+
+    if (isBig && Array.isArray(REGION_BOSS_DEFS)) {
+      mctx.save();
+      mctx.font = 'bold 11px sans-serif';
+      mctx.textAlign = 'center';
+      mctx.textBaseline = 'middle';
+      for (const rb of REGION_BOSS_DEFS) {
+        if (sec < rb.appearSec || sec >= rb.endSec) continue;
+        if (state.defeatedRegionBosses && state.defeatedRegionBosses.has(rb.id)) continue;
+        const rx = rb.nx * mw, ry = rb.ny * mh;
+        mctx.fillStyle = rb.clearsAkahoya ? '#fb923c' : (rb.clearsPlagueMiasma ? '#c084fc' : '#facc15');
+        mctx.fillText('★', rx, ry);
+        mctx.font = '9px sans-serif';
+        mctx.fillStyle = '#fef08a';
+        mctx.fillText(rb.name.split('（')[0], rx, ry - 9);
+        mctx.font = 'bold 11px sans-serif';
+      }
+      mctx.restore();
     }
 
     if (state.activeBoss) {

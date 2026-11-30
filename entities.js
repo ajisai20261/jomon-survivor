@@ -2,7 +2,7 @@
 // entities.js : エネミー・精霊ボス・武器・縄文犬・守護土偶ロジック
 // =========================================================================
 window.JomonEntities = (() => {
-  const { WORLD_SIZE, DOGU_DEFS, saveData, save, getElevation, getSeaLevel } = window.JomonData;
+  const { WORLD_SIZE, DOGU_DEFS, REGION_BOSS_DEFS, saveData, save, getElevation, getSeaLevel } = window.JomonData;
   const Audio = window.JomonAudio;
   const UI = window.JomonUI;
 
@@ -263,6 +263,37 @@ window.JomonEntities = (() => {
     UI.showBanner(`【精霊ボス出現】${bDef.bossName} が現れた！`, 4500);
   }
 
+  function spawnRegionBoss(state, rDef) {
+    const p = state.player;
+    const dc = state.diffConfig || { enemyHpMult: 1.0, enemySpdMult: 1.0 };
+    const homeX = rDef.nx * WORLD_SIZE;
+    const homeY = rDef.ny * WORLD_SIZE;
+    const angToHome = Math.atan2(homeY - p.y, homeX - p.x);
+    const spawnDist = Math.min(380, Math.max(240, Math.hypot(homeX - p.x, homeY - p.y)));
+    const bx = Math.max(600, Math.min(WORLD_SIZE - 600, p.x + Math.cos(angToHome) * spawnDist));
+    const by = Math.max(600, Math.min(WORLD_SIZE - 600, p.y + Math.sin(angToHome) * spawnDist));
+    const hp = (rDef.hpBase + state.elapsed * (rDef.hpScale || 1.2)) * dc.enemyHpMult;
+    const boss = {
+      x: bx, y: by, hp, maxHp: hp,
+      spd: (rDef.spd || 74) * dc.enemySpdMult, r: rDef.r || 42,
+      sprite: rDef.sprite, name: rDef.name, doguId: rDef.id,
+      regionBossId: rDef.id, shellBonus: rDef.shellBonus || 40,
+      size: rDef.size || 126, xpVal: rDef.xpVal || 70, shellChance: 1.0,
+      kbResist: 0.96, kbX: 0, kbY: 0, hitStun: 0,
+      isBoss: true, isRegionBoss: true, isElite: true, facingLeft: bx > p.x, flashTimer: 0,
+      bossTimer: 0.55, bossFirstAction: true, bossPhase: 'chase', chargeTimer: 0, chargeAng: 0,
+      comboLeft: 0, burstLeft: 0, burstCd: 0, spiralPhase: 0,
+      orbitDir: Math.random() < 0.5 ? 1 : -1,
+      pendingAoes: [], pendingLasers: []
+    };
+    state.enemies.push(boss);
+    state.activeBoss = boss;
+    state.shake = 12;
+    Audio.seBossSpawn();
+    UI.showMajorCutin('REGIONAL BOSS', rDef.name, rDef.lore, true, 3600);
+    UI.showBanner(`【地域ボス出現】${rDef.name} が現れた！`, 4800);
+  }
+
   function damageEnemy(state, e, dmg, isSpiritMagic = false, kbVx = 0, kbVy = 0) {
     const p = state.player;
     const obsAtk = p.obsidianBuff > 0 ? 1.5 : 1.0;
@@ -350,7 +381,27 @@ window.JomonEntities = (() => {
       }
 
       if (e.isBoss) {
-        state.activeBoss = null;
+        if (state.activeBoss === e) state.activeBoss = null;
+        if (e.isRegionBoss) {
+          if (state.defeatedRegionBosses) state.defeatedRegionBosses.add(e.regionBossId);
+          const bonus = e.shellBonus || 40;
+          p.shells += bonus;
+          saveData.shells += bonus;
+          save();
+          if (e.regionBossId === 'region_akahoya') {
+            state.akahoyaCleared = true;
+            UI.showMajorCutin('CALAMITY CLEARED', 'アカホヤの火霊 討伐', '火山灰の災厄が即座に晴れ、空が澄み渡った！', false, 3800);
+            UI.showBanner(`【災厄鎮静】アカホヤの火霊を討伐！火山灰ダメージ解消＆貝殻+${bonus}`, 5000);
+          } else if (e.regionBossId === 'region_plague_king') {
+            state.plagueKingCleared = true;
+            UI.showMajorCutin('MIASMA PURIFIED', '病霊の王 討伐', '晩期病霊の鈍足瘴気が霧散した！', false, 3800);
+            UI.showBanner(`【疫病浄化】病霊の王を討伐！病霊の鈍足瘴気解消＆貝殻+${bonus}`, 5000);
+          } else {
+            UI.showMajorCutin('REGIONAL BOSS SLAIN', `${e.name} 討伐`, `地域の伝承に刻まれる強敵を退けた！（貝殻+${bonus}）`, false, 3400);
+            UI.showBanner(`【地域ボス撃破】${e.name} を倒した！貝殻+${bonus}`, 4500);
+          }
+          return;
+        }
         state.bossIndex++;
         const dDef = DOGU_DEFS.find(d => d.id === e.doguId);
         if (dDef) {
@@ -729,6 +780,274 @@ window.JomonEntities = (() => {
       }
       return;
     }
+
+    // 地域ボス共通：突進フェーズ処理
+    if (e.bossPhase === 'charging') {
+      e.x += Math.cos(e.chargeAng) * e.spd * 3.1 * dt;
+      e.y += Math.sin(e.chargeAng) * e.spd * 3.1 * dt;
+      e.facingLeft = Math.cos(e.chargeAng) < 0;
+      e.chargeTimer -= dt;
+      if (e.chargeTimer <= 0) {
+        e.bossPhase = 'chase';
+        e.bossTimer = 1.6 + Math.random() * 0.5;
+      }
+      return;
+    }
+    if (e.bossPhase === 'windup') {
+      e.chargeTimer -= dt;
+      if (e.chargeTimer <= 0) {
+        e.bossPhase = 'charging';
+        e.chargeTimer = 0.52;
+      }
+      return;
+    }
+
+    // 6. ナウマンゾウの霊（region_naumann）：重突進＋氷霧AoE＋氷礫
+    if (e.doguId === 'region_naumann') {
+      if (dist > 140) {
+        e.x += Math.cos(angToP) * e.spd * 1.05 * dt;
+        e.y += Math.sin(angToP) * e.spd * 1.05 * dt;
+        e.facingLeft = Math.cos(angToP) < 0;
+      }
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = e.bossFirstAction ? 0.15 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.48) {
+          e.bossPhase = 'windup';
+          e.chargeAng = angToP;
+          e.chargeTimer = 0.55;
+          state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.55, maxLife: 0.55 });
+        } else if (roll < 0.78) {
+          const ax = p.x, ay = p.y;
+          e.pendingAoes.push({ x: ax, y: ay, r: 95, timer: 1.0, dmg: 16, knockback: 55, color: '#7dd3fc' });
+          state.effects.push({ type: 'boss_aoe', x: ax, y: ay, r: 95, color: '#7dd3fc', life: 1.0, maxLife: 1.0 });
+          e.bossTimer = 1.8;
+        } else {
+          for (let i = -2; i <= 2; i++) {
+            const a = angToP + i * 0.24;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235,
+              angle: a, r: 8, dmg: 12, color: '#bae6fd', life: 2.5
+            });
+          }
+          e.bossTimer = 1.65;
+        }
+      }
+      return;
+    }
+
+    // 7. ダイタ（region_daita）：巨石踏みつけAoE＋落石扇状弾＋震動リング
+    if (e.doguId === 'region_daita') {
+      if (dist > 155) {
+        e.x += Math.cos(angToP) * e.spd * 0.95 * dt;
+        e.y += Math.sin(angToP) * e.spd * 0.95 * dt;
+        e.facingLeft = Math.cos(angToP) < 0;
+      }
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = e.bossFirstAction ? 0.1 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.52) {
+          for (let k = 0; k < 2; k++) {
+            const ox = k === 0 ? p.x : p.x + (Math.random() - 0.5) * 140;
+            const oy = k === 0 ? p.y : p.y + (Math.random() - 0.5) * 140;
+            e.pendingAoes.push({ x: ox, y: oy, r: 112, timer: 1.15, dmg: 20, knockback: 75, color: '#d97706' });
+            state.effects.push({ type: 'boss_aoe', x: ox, y: oy, r: 112, color: '#d97706', life: 1.15, maxLife: 1.15 });
+          }
+          e.bossTimer = 2.0;
+        } else if (roll < 0.85) {
+          for (let i = -3; i <= 3; i++) {
+            const a = angToP + i * 0.20;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 245, vy: Math.sin(a) * 245,
+              angle: a, sprite: 'proj_stone', r: 9, dmg: 15, color: '#fbbf24', life: 2.6
+            });
+          }
+          e.bossTimer = 1.8;
+        } else {
+          e.pendingAoes.push({ x: e.x, y: e.y, r: 165, timer: 0.95, dmg: 22, knockback: 95, color: '#a8a29e' });
+          state.effects.push({ type: 'boss_aoe', x: e.x, y: e.y, r: 165, color: '#a8a29e', life: 0.95, maxLife: 0.95 });
+          e.bossTimer = 1.9;
+        }
+      }
+      return;
+    }
+
+    // 8. アカホヤの火霊（region_akahoya）：マグマ噴火AoE＋火球螺旋＋溶岩レーザー
+    if (e.doguId === 'region_akahoya') {
+      if (dist > 220) {
+        e.x += Math.cos(angToP) * e.spd * 0.96 * dt;
+        e.y += Math.sin(angToP) * e.spd * 0.96 * dt;
+      } else {
+        const strafe = angToP + Math.PI * 0.5 * e.orbitDir;
+        e.x += Math.cos(strafe) * e.spd * 0.72 * dt;
+        e.y += Math.sin(strafe) * e.spd * 0.72 * dt;
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = e.bossFirstAction ? 0.1 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.42) {
+          for (let k = 0; k < 3; k++) {
+            const ox = p.x + (Math.random() - 0.5) * 160;
+            const oy = p.y + (Math.random() - 0.5) * 160;
+            e.pendingAoes.push({ x: ox, y: oy, r: 88, timer: 1.0, dmg: 18, knockback: 45, color: '#f97316' });
+            state.effects.push({ type: 'boss_aoe', x: ox, y: oy, r: 88, color: '#f97316', life: 1.0, maxLife: 1.0 });
+          }
+          e.bossTimer = 1.85;
+        } else if (roll < 0.76) {
+          e.spiralPhase = (e.spiralPhase || 0) + 0.45;
+          for (let i = 0; i < 10; i++) {
+            const a = e.spiralPhase + (Math.PI * 2 / 10) * i;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235,
+              angle: a, r: 8, dmg: 15, color: '#fb923c', life: 2.9
+            });
+          }
+          e.bossTimer = 1.5;
+        } else {
+          const x2 = e.x + Math.cos(angToP) * 560, y2 = e.y + Math.sin(angToP) * 560;
+          e.pendingLasers.push({ x1: e.x, y1: e.y, x2, y2, timer: 0.9, dmg: 22 });
+          state.effects.push({ type: 'boss_laser_warn', x1: e.x, y1: e.y, x2, y2, life: 0.9, maxLife: 0.9 });
+          e.bossTimer = 1.8;
+        }
+      }
+      return;
+    }
+
+    // 9. ミシャグチ（region_mishaguji）：石棒結界AoE＋白蛇霊火弾＋神域レーザー
+    if (e.doguId === 'region_mishaguji') {
+      if (dist > 235) {
+        e.x += Math.cos(angToP) * e.spd * 0.92 * dt;
+        e.y += Math.sin(angToP) * e.spd * 0.92 * dt;
+      } else if (dist < 150) {
+        e.x -= Math.cos(angToP) * e.spd * 0.65 * dt;
+        e.y -= Math.sin(angToP) * e.spd * 0.65 * dt;
+      } else {
+        const strafe = angToP + Math.PI * 0.5 * e.orbitDir;
+        e.x += Math.cos(strafe) * e.spd * 0.72 * dt;
+        e.y += Math.sin(strafe) * e.spd * 0.72 * dt;
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = e.bossFirstAction ? 0.15 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.42) {
+          for (let i = 0; i < 8; i++) {
+            const a = angToP + (Math.PI * 2 / 8) * i;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 245, vy: Math.sin(a) * 245,
+              angle: a, r: 8, dmg: 15, color: '#86efac', life: 2.8
+            });
+          }
+          e.bossTimer = 1.65;
+        } else if (roll < 0.75) {
+          e.pendingAoes.push({ x: p.x, y: p.y, r: 92, timer: 1.0, dmg: 18, knockback: 50, color: '#bbf7d0' });
+          state.effects.push({ type: 'boss_aoe', x: p.x, y: p.y, r: 92, color: '#bbf7d0', life: 1.0, maxLife: 1.0 });
+          e.bossTimer = 1.8;
+        } else {
+          const x2 = e.x + Math.cos(angToP) * 560, y2 = e.y + Math.sin(angToP) * 560;
+          e.pendingLasers.push({ x1: e.x, y1: e.y, x2, y2, timer: 0.9, dmg: 21 });
+          state.effects.push({ type: 'boss_laser_warn', x1: e.x, y1: e.y, x2, y2, life: 0.9, maxLife: 0.9 });
+          e.bossTimer = 1.8;
+        }
+      }
+      return;
+    }
+
+    // 10. ヌナカワの翡翠龍（region_jade_dragon）：高速遊泳突進＋翡翠螺旋弾＋潮汐AoE
+    if (e.doguId === 'region_jade_dragon') {
+      if (dist > 170) {
+        e.x += Math.cos(angToP) * e.spd * 1.08 * dt;
+        e.y += Math.sin(angToP) * e.spd * 1.08 * dt;
+      } else {
+        const strafe = angToP + Math.PI * 0.5 * e.orbitDir;
+        e.x += Math.cos(strafe) * e.spd * 0.85 * dt;
+        e.y += Math.sin(strafe) * e.spd * 0.85 * dt;
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = e.bossFirstAction ? 0.15 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.42) {
+          e.bossPhase = 'windup';
+          e.chargeAng = angToP;
+          e.chargeTimer = 0.46;
+          state.effects.push({ type: 'boss_aura', sprite: e.sprite, x: e.x, y: e.y, size: e.size, life: 0.46, maxLife: 0.46 });
+        } else if (roll < 0.78) {
+          e.spiralPhase = (e.spiralPhase || 0) + 0.5;
+          for (let i = 0; i < 9; i++) {
+            const a = e.spiralPhase + (Math.PI * 2 / 9) * i;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260,
+              angle: a, r: 8, dmg: 16, color: '#34d399', life: 2.9
+            });
+          }
+          e.bossTimer = 1.5;
+        } else {
+          e.pendingAoes.push({ x: p.x, y: p.y, r: 96, timer: 0.95, dmg: 18, knockback: 60, color: '#10b981' });
+          state.effects.push({ type: 'boss_aoe', x: p.x, y: p.y, r: 96, color: '#10b981', life: 0.95, maxLife: 0.95 });
+          e.bossTimer = 1.75;
+        }
+      }
+      return;
+    }
+
+    // 11. 病霊の王（region_plague_king）：瘴気AoE＋紫緑呪弾＋病霊召喚
+    if (e.doguId === 'region_plague_king') {
+      if (dist > 250) {
+        e.x += Math.cos(angToP) * e.spd * 0.92 * dt;
+        e.y += Math.sin(angToP) * e.spd * 0.92 * dt;
+      } else if (dist < 165) {
+        e.x -= Math.cos(angToP) * e.spd * 0.65 * dt;
+        e.y -= Math.sin(angToP) * e.spd * 0.65 * dt;
+      } else {
+        const strafe = angToP + Math.PI * 0.5 * e.orbitDir;
+        e.x += Math.cos(strafe) * e.spd * 0.72 * dt;
+        e.y += Math.sin(strafe) * e.spd * 0.72 * dt;
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = e.bossFirstAction ? 0.15 : Math.random();
+        e.bossFirstAction = false;
+        if (roll < 0.42) {
+          for (let k = 0; k < 2; k++) {
+            const ox = p.x + (Math.random() - 0.5) * 140;
+            const oy = p.y + (Math.random() - 0.5) * 140;
+            e.pendingAoes.push({ x: ox, y: oy, r: 98, timer: 1.05, dmg: 20, knockback: 35, color: '#a855f7' });
+            state.effects.push({ type: 'boss_aoe', x: ox, y: oy, r: 98, color: '#a855f7', life: 1.05, maxLife: 1.05 });
+          }
+          e.bossTimer = 1.85;
+        } else if (roll < 0.76) {
+          for (let i = -3; i <= 3; i++) {
+            const a = angToP + i * 0.22;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 255, vy: Math.sin(a) * 255,
+              angle: a, r: 8, dmg: 17, color: '#c084fc', life: 3.0
+            });
+          }
+          e.bossTimer = 1.6;
+        } else {
+          for (let k = 0; k < 2; k++) {
+            const sa = angToP + (k === 0 ? -0.8 : 0.8);
+            state.enemies.push({
+              x: e.x + Math.cos(sa) * 65, y: e.y + Math.sin(sa) * 65,
+              hp: 75 + state.elapsed * 0.1, maxHp: 75 + state.elapsed * 0.1,
+              spd: 98, r: 18, sprite: 'byorei', size: 56, xpVal: 3, shellChance: 0.32,
+              kbResist: 0.55, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isByorei: true, facingLeft: Math.cos(sa) < 0, flashTimer: 0
+            });
+          }
+          e.bossTimer = 2.0;
+        }
+      }
+      return;
+    }
   }
 
   function updateWeapons(state, dt) {
@@ -1084,7 +1403,7 @@ window.JomonEntities = (() => {
   }
 
   return {
-    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, damageEnemy,
+    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, spawnRegionBoss, damageEnemy,
     updateBossBehavior, updateWeapons, updateJomonDogs, updateEquippedDogu
   };
 })();

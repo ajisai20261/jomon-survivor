@@ -3,7 +3,7 @@
 // =========================================================================
 (() => {
   const {
-    WORLD_SIZE, MURAS, DOGU_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS,
+    WORLD_SIZE, MURAS, DOGU_DEFS, REGION_BOSS_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS,
     saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig
   } = window.JomonData;
 
@@ -19,7 +19,7 @@
 
   const UI = window.JomonUI;
   const {
-    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, damageEnemy,
+    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, spawnRegionBoss, damageEnemy,
     updateBossBehavior, updateWeapons, updateJomonDogs, updateEquippedDogu
   } = window.JomonEntities;
 
@@ -301,6 +301,10 @@
       rush180Done: false, rush420Done: false,
       rush600Done: false, rush780Done: false, rush920Done: false,
       akahoyaRedBearSpawned: false,
+      spawnedRegionBosses: new Set(),
+      defeatedRegionBosses: new Set(),
+      akahoyaCleared: false,
+      plagueKingCleared: false,
       miniRushTimer: 30,
       rerollsLeft: saveData.rerollLv || 0,
       banishesLeft: saveData.banishLv || 0,
@@ -668,7 +672,7 @@
     });
     if (worldRes.aborted) return;
 
-    if (!isTourMode && isAkahoya && !worldRes.nearShelter) {
+    if (!isTourMode && isAkahoya && !state.akahoyaCleared && !worldRes.nearShelter) {
       p.hp -= 5.5 * dt;
       if (p.hp <= 0) {
         if (!tryRevivePlayer()) { endGame(false); return; }
@@ -676,7 +680,7 @@
     }
 
     let miasmaSlow = 1.0;
-    if (isLate) {
+    if (isLate && !state.plagueKingCleared) {
       for (const e of state.enemies) {
         if (e.isByorei && Math.hypot(p.x - e.x, p.y - e.y) < 120) { miasmaSlow = 0.65; break; }
       }
@@ -717,6 +721,19 @@
     if (!isTourMode && state.bossIndex < DOGU_DEFS.length && !state.activeBoss) {
       const bDef = DOGU_DEFS[state.bossIndex];
       if (sec >= bDef.spawnAt) spawnSpiritBoss(state, bDef);
+    }
+
+    if (!isTourMode && !state.activeBoss && Array.isArray(REGION_BOSS_DEFS)) {
+      for (const rDef of REGION_BOSS_DEFS) {
+        if (state.spawnedRegionBosses.has(rDef.id)) continue;
+        if (sec < rDef.appearSec || sec >= rDef.endSec) continue;
+        const d = Math.hypot(p.x - rDef.nx * WORLD_SIZE, p.y - rDef.ny * WORLD_SIZE);
+        if (d <= rDef.triggerRadius) {
+          state.spawnedRegionBosses.add(rDef.id);
+          spawnRegionBoss(state, rDef);
+          break;
+        }
+      }
     }
 
     state.spawnTimer -= dt;

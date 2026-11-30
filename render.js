@@ -170,7 +170,7 @@ window.JomonRender = (() => {
     const camX = Math.floor(p.x - vW / 2 + shakeX);
     const camY = Math.floor(p.y - vH / 2 + shakeY);
     const sea = getSeaLevel(sec);
-    const isAkahoya = sec >= 440 && sec < 520;
+    const isAkahoya = sec >= 440 && sec < 520 && !state.akahoyaCleared;
     const isLate = sec >= 840;
     const isPostMid = sec >= 680 && sec < 840;
     const isMidAutumn = sec >= 520 && sec < 680;
