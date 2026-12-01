@@ -362,9 +362,19 @@ window.JomonWorld = (() => {
     strait: 'landmark_nat_strait'
   };
 
+  const NAT_UNIQUE_ASSET_MAP = {
+    fujisan: 'landmark_nat_fuji',
+    sakurajima: 'landmark_nat_sakurajima',
+    asosan: 'landmark_nat_aso',
+    biwako: 'landmark_nat_biwako'
+  };
+
   function drawNaturalLandmark(ctx, lm, sx, sy, sec) {
     ctx.save();
-    const assetKey = NAT_ASSET_MAP[lm.kind] || 'landmark_nat_mountain';
+    const uniqueKey = NAT_UNIQUE_ASSET_MAP[lm.id];
+    const assetKey = (uniqueKey && ASSETS[uniqueKey] && ASSETS[uniqueKey].isExternal)
+      ? uniqueKey
+      : (NAT_ASSET_MAP[lm.kind] || 'landmark_nat_mountain');
     const natAsset = ASSETS[assetKey];
     if (natAsset && natAsset.isExternal) {
       drawEntity(ctx, assetKey, sx, sy - 8, 156, { shadow: false });

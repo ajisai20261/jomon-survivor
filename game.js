@@ -1078,6 +1078,30 @@
             }
           }
         }
+      } else if (e.isStoneMonkey) {
+        const ang = Math.atan2(p.y - e.y, p.x - e.x);
+        e.facingLeft = Math.cos(ang) < 0;
+        e.shootTimer -= dt;
+        if (distToP > 210) {
+          e.x += Math.cos(ang) * e.spd * dt;
+          e.y += Math.sin(ang) * e.spd * dt;
+        } else if (distToP < 125) {
+          e.x -= Math.cos(ang) * e.spd * 0.72 * dt;
+          e.y -= Math.sin(ang) * e.spd * 0.72 * dt;
+        } else {
+          const strafe = ang + Math.PI * 0.5 * ((e.aiSeed || 0) > 50 ? 1 : -1);
+          e.x += Math.cos(strafe) * e.spd * 0.55 * dt;
+          e.y += Math.sin(strafe) * e.spd * 0.55 * dt;
+        }
+        if (e.shootTimer <= 0 && distToP < 340) {
+          e.shootTimer = 2.0 + Math.random() * 1.1;
+          state.enemyProjectiles.push({
+            x: e.x, y: e.y,
+            vx: Math.cos(ang) * 235, vy: Math.sin(ang) * 235,
+            angle: ang, sprite: 'proj_stone',
+            r: 7, dmg: 9, color: '#a8a29e', life: 2.0
+          });
+        }
       } else if (e.isWhale) {
         const stepX = Math.cos(e.swimAng) * e.spd * dt;
         const stepY = Math.sin(e.swimAng) * e.spd * dt;
@@ -1368,7 +1392,13 @@
     document.getElementById('discMuraRegion').textContent = `${kindLabels[lm.kind] || '名所'}${bonusText ? ` ｜ 🎁 ${bonusText}` : ''}`;
     document.getElementById('discMuraDesc').textContent = lm.desc;
 
-    const imgKey = natKeyMap[lm.kind] || 'landmark_nat_mountain';
+    const natUniqueKeyMap = {
+      fujisan: 'landmark_nat_fuji',
+      sakurajima: 'landmark_nat_sakurajima',
+      asosan: 'landmark_nat_aso',
+      biwako: 'landmark_nat_biwako'
+    };
+    const imgKey = natUniqueKeyMap[lm.id] || natKeyMap[lm.kind] || 'landmark_nat_mountain';
     const imgUrl = (ASSETS[imgKey] && ASSETS[imgKey].url) ? ASSETS[imgKey].url : '';
     const vis = document.getElementById('discMuraVisual');
     vis.innerHTML = imgUrl ? `<img src="${imgUrl}" style="max-height:110px;max-width:200px;object-fit:contain;">` : '';

@@ -171,6 +171,7 @@ window.JomonAssets = (() => {
       'landmark_jade_workshop', 'landmark_village',
       'landmark_nat_mountain', 'landmark_nat_volcano', 'landmark_nat_lake',
       'landmark_nat_jade_coast', 'landmark_nat_caldera', 'landmark_nat_strait',
+      'landmark_nat_fuji', 'landmark_nat_sakurajima', 'landmark_nat_aso', 'landmark_nat_biwako',
       'tile_grass', 'tile_sea', 'tile_mountain', 'tile_snow'
     ];
     externalKeys.forEach(key => {

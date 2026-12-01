@@ -38,7 +38,7 @@ window.JomonEntities = (() => {
   ];
 
   const MONKEY_TYPE = {
-    sprite: 'monkey', hp: 19, spd: 112, r: 14, size: 46, xp: 1, shell: 0.15, kb: 0.80
+    sprite: 'monkey', hp: 17, spd: 114, r: 11, size: 32, xp: 1, shell: 0.15, kb: 0.85
   };
 
   const SEROW_TYPE = {
@@ -251,6 +251,7 @@ window.JomonEntities = (() => {
     const shellMult = isSuperRedBear ? 2.2 : (isElite ? 1.6 : 1.0);
 
     const packFlank = t.sprite === 'wolf' ? ((Math.random() - 0.5) * 1.1) : 0;
+    const isStoneMonkey = t.sprite === 'monkey' && !isElite && Math.random() < 0.42;
 
     state.enemies.push({
       x: ex, y: ey, anchorX: ex, anchorY: ey,
@@ -265,6 +266,8 @@ window.JomonEntities = (() => {
       packFlank,
       wanderTimer: Math.random() * 2, wanderAng: Math.random() * Math.PI * 2,
       isDeer: isDeerLike, isStampeding,
+      isStoneMonkey,
+      shootTimer: isStoneMonkey ? (1.4 + Math.random() * 1.1) : 0,
       isByorei: !!t.isByorei, isJellyfish: !!t.isJellyfish,
       isShark: !!t.isShark, isMarine: !!t.isMarine,
       isBoss: false, isElite,
