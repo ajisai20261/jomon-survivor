@@ -727,7 +727,9 @@ window.JomonUI = (() => {
     document.getElementById('xpBar').style.width = `${Math.min(100, (p.xp / p.nextXp) * 100)}%`;
     document.getElementById('lvVal').textContent = p.lv;
     document.getElementById('shellVal').textContent = p.shells;
-    document.getElementById('muraVal').textContent = saveData.discoveredMuras.length;
+    const visitedCount = (state.visitedMurasThisRun ? state.visitedMurasThisRun.size : 0)
+                       + (state.visitedLandmarksThisRun ? state.visitedLandmarksThisRun.size : 0);
+    document.getElementById('muraVal').textContent = visitedCount;
 
     updateEquipSlots(state);
 

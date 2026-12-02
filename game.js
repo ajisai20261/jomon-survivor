@@ -267,7 +267,8 @@
     document.getElementById('titleScreen').classList.add('hidden');
     document.getElementById('openingScreen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
-    document.getElementById('totalMuraHud').textContent = MURAS.length;
+    const totalMuraHudEl = document.getElementById('totalMuraHud');
+    if (totalMuraHudEl) totalMuraHudEl.textContent = MURAS.length;
     UI.syncSpeedButtons();
     World.resetWorldState();
     UI.clearMoveKeys();
@@ -1098,8 +1099,8 @@
           state.enemyProjectiles.push({
             x: e.x, y: e.y,
             vx: Math.cos(ang) * 235, vy: Math.sin(ang) * 235,
-            angle: ang, sprite: 'proj_stone',
-            r: 7, dmg: 9, color: '#a8a29e', life: 2.0
+            angle: ang, sprite: 'proj_stone', size: 18,
+            r: 5, dmg: 9, color: '#a8a29e', life: 2.0
           });
         }
       } else if (e.isWhale) {

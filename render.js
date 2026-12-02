@@ -424,7 +424,7 @@ window.JomonRender = (() => {
       if (sx < -40 || sx > vW + 40 || sy < -40 || sy > vH + 40) continue;
 
       if (ep.sprite && ASSETS[ep.sprite] && ASSETS[ep.sprite].isExternal) {
-        drawEntity(ctx, ep.sprite, sx, sy, 36, {
+        drawEntity(ctx, ep.sprite, sx, sy, ep.size || 36, {
           rotation: ep.angle || 0,
           shadow: false,
           tint: '#ef4444',
