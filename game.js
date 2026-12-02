@@ -113,7 +113,7 @@
   }
 
   function isAnyModalOpen() {
-    const ids = ['openingScreen', 'levelUpScreen', 'discoveryScreen', 'regionConquestScreen', 'bigMapScreen', 'resultScreen', 'onogoroDialogScreen'];
+    const ids = ['openingScreen', 'levelUpScreen', 'discoveryScreen', 'regionConquestScreen', 'bigMapScreen', 'resultScreen', 'onogoroDialogScreen', 'rankingScreen', 'dataMgrScreen'];
     return ids.some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -2176,6 +2176,7 @@
     spawnOnogoroBoss(state);
     isUserPaused = false;
     syncPauseBtnIcon();
+    Audio.stopBgm();
     Audio.setMode('crisis');
     Audio.startBgm();
 
@@ -2244,12 +2245,57 @@
     }
 
     const newMuraCnt = state.newMurasThisRun;
+    const rankDiffId = (state.diffConfig && typeof state.diffConfig.id === 'number') ? state.diffConfig.id : 0;
+    const rankChar = UI.getSelectedChar() === 'girl' ? 'girl' : 'boy';
+    const rankEndingLabel = cleared && endingDef
+      ? ((wasOnogoroBattle && endingDef.id === 'end_true_jomon') ? '真・縄文(オノゴロ討伐)' : (endingDef.badge || endingDef.title))
+      : (wasOnogoroBattle ? 'オノゴロ戦敗退' : '途中帰還');
     state = null;
     document.getElementById('hud').classList.add('hidden');
     document.getElementById('pauseScreen').classList.add('hidden');
     document.getElementById('majorCutin').classList.add('hidden');
     document.getElementById('eventBanner').classList.add('hidden');
     document.getElementById('resultScreen').classList.remove('hidden');
+
+    const rankBox = document.getElementById('resultRankSubmitBox');
+    const rankInput = document.getElementById('rankPlayerNameInput');
+    const rankBtn = document.getElementById('submitRankBtn');
+    const rankMsg = document.getElementById('rankSubmitMsg');
+    if (rankBox) {
+      const canSubmitRank = !isTourMode && !isOnogoroTest && !shouldTriggerOnogoroTwist && p.shells > 0 && window.JomonRanking;
+      rankBox.classList.toggle('hidden', !canSubmitRank);
+      if (canSubmitRank && rankInput && rankBtn) {
+        rankInput.value = window.JomonRanking.getSavedPlayerName();
+        rankBtn.disabled = false;
+        rankBtn.textContent = '登録する';
+        if (rankMsg) { rankMsg.style.color = '#a8a29e'; rankMsg.textContent = `対象記録：🐚 ${p.shells.toLocaleString()}枚（${sec}秒）`; }
+        rankBtn.onclick = async () => {
+          rankBtn.disabled = true;
+          rankBtn.textContent = '送信中...';
+          const res = await window.JomonRanking.submitRanking({
+            name: rankInput.value,
+            shells: p.shells,
+            diff: rankDiffId,
+            char: rankChar,
+            sec,
+            ending: rankEndingLabel
+          });
+          if (res.ok) {
+            rankBtn.textContent = '登録済';
+            if (rankMsg) {
+              rankMsg.style.color = '#4ade80';
+              rankMsg.textContent = res.mode === 'online'
+                ? '✓ オンラインランキングに登録しました！'
+                : '✓ ローカル自己ベストに記録しました！（Vercel公開時にオンライン対応）';
+            }
+          } else {
+            rankBtn.disabled = false;
+            rankBtn.textContent = '登録する';
+            if (rankMsg) { rankMsg.style.color = '#f87171'; rankMsg.textContent = `✕ ${res.error}`; }
+          }
+        };
+      }
+    }
 
     const backBtn = document.getElementById('backTitleBtn');
     const retryOnoBtn = document.getElementById('retryOnogoroBtn');

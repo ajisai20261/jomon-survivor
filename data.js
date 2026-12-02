@@ -361,6 +361,144 @@ window.JomonData = (() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
   }
 
+  function fnv1aHex(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return (h & 0xffff).toString(16).padStart(4, '0').toUpperCase();
+  }
+
+  function idsToBitHex(allIds, ownedIds) {
+    const owned = new Set(Array.isArray(ownedIds) ? ownedIds : []);
+    let hex = '';
+    for (let i = 0; i < allIds.length; i += 4) {
+      let nibble = 0;
+      for (let b = 0; b < 4; b++) {
+        if (i + b < allIds.length && owned.has(allIds[i + b])) nibble |= (1 << b);
+      }
+      hex += nibble.toString(16);
+    }
+    return hex.replace(/0+$/, '') || '0';
+  }
+
+  function bitHexToIds(allIds, hex) {
+    const res = [];
+    const s = String(hex || '');
+    for (let i = 0; i < s.length; i++) {
+      const nibble = parseInt(s[i], 16) || 0;
+      for (let b = 0; b < 4; b++) {
+        const idx = i * 4 + b;
+        if (idx < allIds.length && (nibble & (1 << b))) res.push(allIds[idx]);
+      }
+    }
+    return res;
+  }
+
+  function exportSaveCode() {
+    const muraIds = MURAS.map(m => m.id);
+    const lmIds = NATURAL_LANDMARKS.map(l => l.id);
+    const rbIds = REGION_BOSS_DEFS.map(r => r.id);
+    const reqIds = REGION_BOSS_DEFS.map(r => r.unlockEquipId).filter(Boolean);
+    const endIds = ENDING_DEFS.map(e => e.id);
+    const regIds = ['北海道', '東北', '関東', '北陸', '中部', '東海', '近畿', '中国', '四国', '九州', '沖縄'];
+    const doguIds = DOGU_DEFS.map(d => d.id);
+    const doguArr = doguIds.map(id => Math.min(MAX_DOGU_LV, saveData.doguLevels[id] || 0));
+    const eqIdx = saveData.equippedDogu ? doguIds.indexOf(saveData.equippedDogu) : -1;
+    const flags = (saveData.firstDefeatBonusGiven ? 1 : 0) | (saveData.clearedOnce ? 2 : 0) | (saveData.onogoroDefeated ? 4 : 0);
+    const up = saveData.upgrades || { atk: 0, hp: 0, spd: 0, mag: 0 };
+    const packed = [
+      1,
+      Math.max(0, Math.floor(saveData.shells || 0)),
+      Math.max(0, Math.floor(saveData.totalDeposited || 0)),
+      [up.atk || 0, up.hp || 0, up.spd || 0, up.mag || 0],
+      saveData.rerollLv || 0,
+      saveData.banishLv || 0,
+      saveData.reviveLv || 0,
+      doguArr,
+      eqIdx,
+      flags,
+      idsToBitHex(muraIds, saveData.discoveredMuras),
+      idsToBitHex(lmIds, saveData.discoveredLandmarks),
+      idsToBitHex(rbIds, saveData.defeatedRegionBosses),
+      idsToBitHex(reqIds, saveData.unlockedRegionEquips),
+      idsToBitHex(endIds, saveData.unlockedEndings),
+      idsToBitHex(regIds, saveData.conqueredRegions)
+    ];
+    const json = JSON.stringify(packed);
+    const b64 = btoa(unescape(encodeURIComponent(json)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const chk = fnv1aHex(b64);
+    return `JM1-${chk}-${b64}`;
+  }
+
+  function importSaveCode(rawCode) {
+    const cleaned = String(rawCode || '').trim().replace(/\s+/g, '');
+    const m = cleaned.match(/^JM1-([0-9A-Fa-f]{4})-([A-Za-z0-9_-]+)$/);
+    if (!m) return { ok: false, error: 'セーブコードの形式が正しくありません（JM1-XXXX-...）' };
+    const chk = m[1].toUpperCase();
+    const b64 = m[2];
+    if (fnv1aHex(b64) !== chk) {
+      return { ok: false, error: 'セーブコードのチェックサムが一致しません（文字抜け・入力ミスを確認してください）' };
+    }
+    try {
+      const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+      const json = decodeURIComponent(escape(atob(b64.replace(/-/g, '+').replace(/_/g, '/') + pad)));
+      const arr = JSON.parse(json);
+      if (!Array.isArray(arr) || arr[0] !== 1 || arr.length < 16) {
+        return { ok: false, error: '非対応のセーブコードです。' };
+      }
+      const muraIds = MURAS.map(x => x.id);
+      const lmIds = NATURAL_LANDMARKS.map(x => x.id);
+      const rbIds = REGION_BOSS_DEFS.map(x => x.id);
+      const reqIds = REGION_BOSS_DEFS.map(x => x.unlockEquipId).filter(Boolean);
+      const endIds = ENDING_DEFS.map(x => x.id);
+      const regIds = ['北海道', '東北', '関東', '北陸', '中部', '東海', '近畿', '中国', '四国', '九州', '沖縄'];
+      const doguIds = DOGU_DEFS.map(x => x.id);
+
+      saveData.shells = Math.max(0, Number(arr[1]) || 0);
+      saveData.totalDeposited = Math.max(0, Number(arr[2]) || 0);
+      const upArr = Array.isArray(arr[3]) ? arr[3] : [0, 0, 0, 0];
+      saveData.upgrades = {
+        atk: Math.max(0, Number(upArr[0]) || 0),
+        hp: Math.max(0, Number(upArr[1]) || 0),
+        spd: Math.max(0, Number(upArr[2]) || 0),
+        mag: Math.max(0, Number(upArr[3]) || 0)
+      };
+      saveData.rerollLv = Math.max(0, Number(arr[4]) || 0);
+      saveData.banishLv = Math.max(0, Number(arr[5]) || 0);
+      saveData.reviveLv = Math.max(0, Number(arr[6]) || 0);
+
+      const dLv = {};
+      const doguArr = Array.isArray(arr[7]) ? arr[7] : [];
+      doguIds.forEach((id, idx) => {
+        const v = Math.min(MAX_DOGU_LV, Math.max(0, Number(doguArr[idx]) || 0));
+        if (v > 0) dLv[id] = v;
+      });
+      saveData.doguLevels = dLv;
+      const eqIdx = Number(arr[8]);
+      saveData.equippedDogu = (eqIdx >= 0 && eqIdx < doguIds.length && dLv[doguIds[eqIdx]] > 0) ? doguIds[eqIdx] : null;
+
+      const flags = Number(arr[9]) || 0;
+      saveData.firstDefeatBonusGiven = !!(flags & 1);
+      saveData.clearedOnce = !!(flags & 2);
+      saveData.onogoroDefeated = !!(flags & 4);
+
+      const muras = bitHexToIds(muraIds, arr[10]);
+      saveData.discoveredMuras = muras.length ? muras : ['odai'];
+      saveData.discoveredLandmarks = bitHexToIds(lmIds, arr[11]);
+      saveData.defeatedRegionBosses = bitHexToIds(rbIds, arr[12]);
+      saveData.unlockedRegionEquips = bitHexToIds(reqIds, arr[13]);
+      saveData.unlockedEndings = bitHexToIds(endIds, arr[14]);
+      saveData.conqueredRegions = bitHexToIds(regIds, arr[15]);
+      save();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: 'セーブコードの復元に失敗しました。' };
+    }
+  }
+
   function resetAllSaveData() {
     saveData.shells = 0;
     saveData.totalDeposited = 0;
@@ -879,6 +1017,8 @@ window.JomonData = (() => {
     EVOLUTIONS,
     saveData,
     save,
+    exportSaveCode,
+    importSaveCode,
     resetAllSaveData,
     getElevation,
     getSeaLevel,

@@ -6,7 +6,7 @@ window.JomonUI = (() => {
     WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ONOGORO_DEF, ENDING_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
     DIFFICULTY_TIERS,
     getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel, getKaizukaInfo, getActiveDifficultyConfig,
-    saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
+    saveData, save, exportSaveCode, importSaveCode, resetAllSaveData, getElevation, getSeaLevel, getMuraState
   } = window.JomonData;
   const Audio = window.JomonAudio;
   const { ASSETS, drawEntity, renderStoryIllustration } = window.JomonAssets;
@@ -969,11 +969,158 @@ window.JomonUI = (() => {
     document.getElementById('closeHowToBtn').onclick = () => closeModalSafe('howToScreen');
     howToScreen.addEventListener('click', (e) => { if (e.target === howToScreen) closeModalSafe('howToScreen'); });
 
+    // ランキングモーダル（総合・難易度別）
+    const rankingScreen = document.getElementById('rankingScreen');
+    let currentRankTab = 'all';
+    const diffLabelMap = { 0: '平穏', 1: '荒ぶる大地', 2: '修羅', 3: '神話' };
+    async function renderRankingModal(tab = currentRankTab) {
+      currentRankTab = String(tab || 'all');
+      const tabsEl = document.getElementById('rankingTabs');
+      if (tabsEl) {
+        tabsEl.querySelectorAll('[data-rank-tab]').forEach(b => {
+          b.classList.toggle('active-mode', b.getAttribute('data-rank-tab') === currentRankTab);
+        });
+      }
+      const listEl = document.getElementById('rankingList');
+      const noteEl = document.getElementById('rankingModeNote');
+      if (!listEl) return;
+      listEl.innerHTML = '<div style="font-size:12px;color:#a8a29e;text-align:center;padding:18px 0;">ランキングを読み込み中...</div>';
+      const res = window.JomonRanking
+        ? await window.JomonRanking.fetchRanking(currentRankTab)
+        : { mode: 'local', entries: [] };
+      if (noteEl) {
+        noteEl.textContent = res.mode === 'online'
+          ? '🌐 オンラインランキング（上位30件・1プレイ獲得貝殻数）'
+          : '💾 ローカル自己ベスト表示中（Vercel公開時にオンラインランキングへ自動切替）';
+      }
+      listEl.innerHTML = '';
+      if (!res.entries || res.entries.length === 0) {
+        listEl.innerHTML = '<div style="font-size:12px;color:#78716c;text-align:center;padding:24px 0;">まだ記録がありません。プレイ終了後にリザルト画面から登録できます！</div>';
+        return;
+      }
+      res.entries.forEach((en, idx) => {
+        const rankNo = idx + 1;
+        const medal = rankNo === 1 ? '🥇' : (rankNo === 2 ? '🥈' : (rankNo === 3 ? '🥉' : `${rankNo}位`));
+        const charLabel = en.char === 'girl' ? 'ナミ' : 'ナギ';
+        const dLabel = diffLabelMap[en.diff] || '平穏';
+        const row = document.createElement('div');
+        row.className = 'mura-card';
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;margin:0;' +
+          (rankNo <= 3 ? 'border-color:rgba(251,191,36,0.55);' : '');
+        const left = document.createElement('div');
+        left.style.cssText = 'display:flex;align-items:center;gap:8px;min-width:0;';
+        const rankSpan = document.createElement('span');
+        rankSpan.style.cssText = 'font-weight:bold;font-size:13px;color:#fde68a;min-width:34px;';
+        rankSpan.textContent = medal;
+        const infoDiv = document.createElement('div');
+        infoDiv.style.cssText = 'min-width:0;';
+        const nameDiv = document.createElement('div');
+        nameDiv.style.cssText = 'font-size:13px;font-weight:bold;color:#fef3c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        nameDiv.textContent = en.name || '名無しの縄文人';
+        const metaDiv = document.createElement('div');
+        metaDiv.style.cssText = 'font-size:10.5px;color:#a8a29e;';
+        metaDiv.textContent = `${charLabel} / ${dLabel} / ${en.sec || 0}秒${en.ending ? ' / ' + en.ending : ''}`;
+        infoDiv.appendChild(nameDiv);
+        infoDiv.appendChild(metaDiv);
+        left.appendChild(rankSpan);
+        left.appendChild(infoDiv);
+
+        const scoreDiv = document.createElement('div');
+        scoreDiv.style.cssText = 'font-size:14px;font-weight:bold;color:#fbbf24;white-space:nowrap;';
+        scoreDiv.textContent = `🐚 ${Number(en.shells || 0).toLocaleString()}枚`;
+        row.appendChild(left);
+        row.appendChild(scoreDiv);
+        listEl.appendChild(row);
+      });
+    }
+    const openRankingBtn = document.getElementById('openRankingBtn');
+    if (openRankingBtn && rankingScreen) {
+      openRankingBtn.onclick = () => {
+        Audio.init(); clearKbChoices();
+        rankingScreen.classList.remove('hidden');
+        renderRankingModal('all');
+      };
+      const rTabs = document.getElementById('rankingTabs');
+      if (rTabs) {
+        rTabs.querySelectorAll('[data-rank-tab]').forEach(btn => {
+          btn.onclick = () => { Audio.init(); renderRankingModal(btn.getAttribute('data-rank-tab')); };
+        });
+      }
+      const closeRTop = document.getElementById('closeRankingTopBtn');
+      const closeRBot = document.getElementById('closeRankingBtn');
+      if (closeRTop) closeRTop.onclick = () => closeModalSafe('rankingScreen');
+      if (closeRBot) closeRBot.onclick = () => closeModalSafe('rankingScreen');
+      rankingScreen.addEventListener('click', (e) => { if (e.target === rankingScreen) closeModalSafe('rankingScreen'); });
+    }
+
+    // データ管理モーダル（セーブコード発行・復元・データ初期化）
+    const dataMgrScreen = document.getElementById('dataMgrScreen');
+    const openDataMgrBtn = document.getElementById('openDataMgrBtn');
+    const refreshExportCode = () => {
+      const area = document.getElementById('exportCodeArea');
+      if (area && typeof exportSaveCode === 'function') area.value = exportSaveCode();
+    };
+    if (openDataMgrBtn && dataMgrScreen) {
+      openDataMgrBtn.onclick = () => {
+        Audio.init(); clearKbChoices();
+        refreshExportCode();
+        const copyMsg = document.getElementById('copySaveCodeMsg');
+        const impMsg = document.getElementById('importSaveCodeMsg');
+        const impArea = document.getElementById('importCodeArea');
+        if (copyMsg) copyMsg.textContent = '';
+        if (impMsg) impMsg.textContent = '';
+        if (impArea) impArea.value = '';
+        dataMgrScreen.classList.remove('hidden');
+      };
+      const copyBtn = document.getElementById('copySaveCodeBtn');
+      if (copyBtn) {
+        copyBtn.onclick = async () => {
+          const area = document.getElementById('exportCodeArea');
+          const msg = document.getElementById('copySaveCodeMsg');
+          if (!area) return;
+          area.select();
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(area.value);
+            } else {
+              document.execCommand('copy');
+            }
+            if (msg) msg.textContent = '✓ コピーしました！';
+          } catch (_) {
+            if (msg) msg.textContent = '選択済み（Ctrl+Cでコピーしてください）';
+          }
+        };
+      }
+      const impBtn = document.getElementById('importSaveCodeBtn');
+      if (impBtn) {
+        impBtn.onclick = () => {
+          const area = document.getElementById('importCodeArea');
+          const msg = document.getElementById('importSaveCodeMsg');
+          if (!area || typeof importSaveCode !== 'function') return;
+          const res = importSaveCode(area.value);
+          if (res.ok) {
+            renderTitle();
+            refreshExportCode();
+            if (msg) { msg.style.color = '#4ade80'; msg.textContent = '✓ データを復元しました！'; }
+            showBanner('セーブコードからデータを復元しました！', 3200);
+          } else {
+            if (msg) { msg.style.color = '#f87171'; msg.textContent = `✕ ${res.error}`; }
+          }
+        };
+      }
+      const closeDTop = document.getElementById('closeDataMgrTopBtn');
+      const closeDBot = document.getElementById('closeDataMgrBtn');
+      if (closeDTop) closeDTop.onclick = () => closeModalSafe('dataMgrScreen');
+      if (closeDBot) closeDBot.onclick = () => closeModalSafe('dataMgrScreen');
+      dataMgrScreen.addEventListener('click', (e) => { if (e.target === dataMgrScreen) closeModalSafe('dataMgrScreen'); });
+    }
+
     document.getElementById('resetSaveBtn').onclick = () => {
       Audio.init();
       if (confirm('貝殻・発見ムラ・地方制覇・守護土偶・永続強化をすべて初期化しますか？')) {
         resetAllSaveData();
         renderTitle();
+        refreshExportCode();
         showBanner('進行データを初期化しました。', 2600);
       }
     };
@@ -992,6 +1139,8 @@ window.JomonUI = (() => {
     const hudEl = document.getElementById('hud');
 
     window.addEventListener('keydown', e => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const k = e.key.toLowerCase();
       keys[k] = true;
 
@@ -999,6 +1148,8 @@ window.JomonUI = (() => {
         if (!muraScreen.classList.contains('hidden')) { closeModalSafe('muraScreen'); return; }
         if (!shopScreen.classList.contains('hidden')) { closeModalSafe('shopScreen'); return; }
         if (!howToScreen.classList.contains('hidden')) { closeModalSafe('howToScreen'); return; }
+        if (rankingScreen && !rankingScreen.classList.contains('hidden')) { closeModalSafe('rankingScreen'); return; }
+        if (dataMgrScreen && !dataMgrScreen.classList.contains('hidden')) { closeModalSafe('dataMgrScreen'); return; }
         if (hudEl && !hudEl.classList.contains('hidden') && typeof onTogglePause === 'function') {
           onTogglePause();
           return;

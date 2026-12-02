@@ -670,8 +670,9 @@
       <button type="button" class="btn-secondary" id="openMuraBtn">縄文図鑑</button>
     </div>
     <div class="title-menu-row">
+      <button type="button" class="btn-secondary" id="openRankingBtn">🏆 ランキング</button>
       <button type="button" class="btn-secondary" id="openHowToBtn">遊び方</button>
-      <button type="button" class="btn-danger-outline" id="resetSaveBtn">データ初期化</button>
+      <button type="button" class="btn-secondary" id="openDataMgrBtn">データ管理</button>
     </div>
   </div>
 </div>
@@ -838,8 +839,71 @@
       <div class="result-cell">獲得貝殻<b id="resShells">0</b>枚</div>
       <div class="result-cell">今回新発見ムラ<b id="resNewMura">0</b>ヶ所（累計<span id="resTotalMura">1</span>）</div>
     </div>
+    <div id="resultRankSubmitBox" class="hidden" style="margin:8px 0 10px;padding:10px;border-radius:10px;background:rgba(28,25,23,0.85);border:1px solid rgba(251,191,36,0.45);text-align:left;font-family:sans-serif;">
+      <div style="font-size:11.5px;font-weight:bold;color:#fde68a;margin-bottom:6px;">🏆 今回の獲得貝殻をランキングに登録</div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input id="rankPlayerNameInput" type="text" maxlength="12" placeholder="名前（12文字まで）" style="flex:1;min-width:0;padding:7px 9px;border-radius:7px;border:1px solid #78716c;background:#1c1917;color:#fef3c7;font-size:13px;">
+        <button type="button" class="btn-primary" id="submitRankBtn" style="margin:0;padding:7px 12px;font-size:12.5px;white-space:nowrap;">登録する</button>
+      </div>
+      <div id="rankSubmitMsg" style="font-size:11px;color:#a8a29e;margin-top:5px;"></div>
+    </div>
     <button type="button" class="btn-primary hidden" id="retryOnogoroBtn" style="background:linear-gradient(135deg,#dc2626,#991b1b);border:1px solid #fca5a5;margin-bottom:8px;">オノゴロ戦に再挑戦する</button>
     <button type="button" class="btn-primary" id="backTitleBtn">タイトルへ戻る</button>
+  </div>
+</div>
+
+<div id="rankingScreen" class="overlay hidden">
+  <div class="modal-card">
+    <div class="modal-header-sticky">
+      <h2>🏆 貝殻ランキング（1プレイ）</h2>
+      <button type="button" class="btn-secondary" id="closeRankingTopBtn" style="margin:0;padding:6px 12px;">✕ 閉じる</button>
+    </div>
+    <div id="rankingModeNote" style="font-size:11px;color:#a8a29e;font-family:sans-serif;margin-bottom:6px;">読み込み中...</div>
+    <div id="rankingTabs" style="display:flex;gap:5px;margin:0 0 10px;flex-wrap:wrap;">
+      <button type="button" class="choice-tool-btn active-mode" data-rank-tab="all">総合（無差別）</button>
+      <button type="button" class="choice-tool-btn" data-rank-tab="0">平穏</button>
+      <button type="button" class="choice-tool-btn" data-rank-tab="1">荒ぶる大地</button>
+      <button type="button" class="choice-tool-btn" data-rank-tab="2">修羅</button>
+      <button type="button" class="choice-tool-btn" data-rank-tab="3">神話</button>
+    </div>
+    <div id="rankingList" style="display:flex;flex-direction:column;gap:6px;min-height:120px;font-family:sans-serif;"></div>
+    <div style="text-align:center;margin-top:12px;">
+      <button type="button" class="btn-secondary" id="closeRankingBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="dataMgrScreen" class="overlay hidden">
+  <div class="modal-card">
+    <div class="modal-header-sticky">
+      <h2>データ管理（引継ぎ・初期化）</h2>
+      <button type="button" class="btn-secondary" id="closeDataMgrTopBtn" style="margin:0;padding:6px 12px;">✕ 閉じる</button>
+    </div>
+    <div style="font-size:12px;line-height:1.6;font-family:sans-serif;color:#e7e5e4;text-align:left;">
+      <p style="margin:0 0 6px;"><b style="color:#fde68a;">■ セーブコード発行（バックアップ／別端末へ引継ぎ）</b><br>
+      現在の進行データをパスワード文字列に書き出します。メモ帳等に保存しておけばいつでも復元できます。</p>
+      <textarea id="exportCodeArea" readonly rows="3" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #78716c;background:#141210;color:#fde68a;font-size:11.5px;font-family:monospace;resize:none;"></textarea>
+      <div style="margin:6px 0 14px;display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn-primary" id="copySaveCodeBtn" style="margin:0;padding:7px 14px;font-size:12.5px;">📋 セーブコードをコピー</button>
+        <span id="copySaveCodeMsg" style="font-size:11px;color:#4ade80;"></span>
+      </div>
+
+      <p style="margin:0 0 6px;"><b style="color:#7dd3fc;">■ セーブコードから復元</b><br>
+      保存しておいた `JM1-...` のコードを貼り付けて「復元する」を押してください。</p>
+      <textarea id="importCodeArea" rows="3" placeholder="JM1-XXXX-..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #78716c;background:#141210;color:#f5f5f4;font-size:11.5px;font-family:monospace;resize:none;"></textarea>
+      <div style="margin:6px 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn-secondary" id="importSaveCodeBtn" style="margin:0;padding:7px 14px;font-size:12.5px;border-color:#38bdf8;color:#7dd3fc;">📥 コードから復元する</button>
+        <span id="importSaveCodeMsg" style="font-size:11.5px;"></span>
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.12);margin:12px 0;">
+      <p style="margin:0 0 8px;color:#fca5a5;"><b>■ データ初期化</b><br>
+      すべての貝殻・図鑑・土偶・強化データを消去して最初からやり直します。</p>
+      <button type="button" class="btn-danger-outline" id="resetSaveBtn" style="width:100%;">データ初期化</button>
+    </div>
+    <div style="text-align:center;margin-top:12px;">
+      <button type="button" class="btn-secondary" id="closeDataMgrBtn">閉じる</button>
+    </div>
   </div>
 </div>
 
@@ -855,14 +919,15 @@
   </div>
 </div>
 
-<script src="jomon_dem.js?v=20261202k"></script>
-<script src="data.js?v=20261202k"></script>
-<script src="audio.js?v=20261202k"></script>
-<script src="assets.js?v=20261202k"></script>
-<script src="ui.js?v=20261202k"></script>
-<script src="entities.js?v=20261202k"></script>
-<script src="world.js?v=20261202k"></script>
-<script src="render.js?v=20261202k"></script>
-<script src="game.js?v=20261202k"></script>
+<script src="jomon_dem.js?v=20261202l"></script>
+<script src="data.js?v=20261202l"></script>
+<script src="ranking.js?v=20261202l"></script>
+<script src="audio.js?v=20261202l"></script>
+<script src="assets.js?v=20261202l"></script>
+<script src="ui.js?v=20261202l"></script>
+<script src="entities.js?v=20261202l"></script>
+<script src="world.js?v=20261202l"></script>
+<script src="render.js?v=20261202l"></script>
+<script src="game.js?v=20261202l"></script>
 </body>
 </html>

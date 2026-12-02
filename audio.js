@@ -133,10 +133,18 @@ window.JomonAudio = (() => {
     } catch (_) {}
   }
 
-  function stopExternalBgm() {
-    if (activeExtAudio) {
-      activeExtAudio.pause();
+  function stopExternalBgm(exceptEl = null) {
+    Object.values(extBgmTracks).forEach(el => {
+      if (el && el !== exceptEl) {
+        try { el.pause(); } catch (_) {}
+      }
+    });
+    if (activeExtAudio && activeExtAudio !== exceptEl) {
+      try { activeExtAudio.pause(); } catch (_) {}
+    }
+    if (!exceptEl) {
       activeExtAudio = null;
+      activeExtMode = null;
     }
   }
 
@@ -160,6 +168,7 @@ window.JomonAudio = (() => {
     clearTimeout(bgmTimer);
     bgmTimer = null;
 
+    stopExternalBgm(target);
     if (activeExtAudio && activeExtAudio !== target) {
       const prevMode = activeExtMode;
       activeExtAudio.pause();
