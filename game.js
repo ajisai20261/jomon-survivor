@@ -113,7 +113,7 @@
   }
 
   function isAnyModalOpen() {
-    const ids = ['openingScreen', 'levelUpScreen', 'discoveryScreen', 'regionConquestScreen', 'bigMapScreen', 'resultScreen'];
+    const ids = ['openingScreen', 'levelUpScreen', 'discoveryScreen', 'regionConquestScreen', 'bigMapScreen', 'resultScreen', 'onogoroDialogScreen'];
     return ids.some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -2077,6 +2077,8 @@
     };
 
     const pClone = JSON.parse(JSON.stringify(snap.player));
+    const playerIsBoy = (typeof snap.isBoy === 'boolean') ? snap.isBoy : (UI.getSelectedChar() === 'boy');
+    pClone.isBoy = playerIsBoy;
     pClone.x = arena.x - 46;
     pClone.y = arena.y + 155;
     pClone.hp = pClone.maxHp;
@@ -2095,31 +2097,41 @@
       doguMenuShownOnce: true,
       pendingDoguMenuTimer: 0,
       diffConfig: snap.diffConfig,
+      xpFrac: 0,
       elapsed: snap.elapsed || 1000,
-      eraIdx: 5,
-      spawnTimer: 99,
-      miniRushTimer: 9999,
-      bossIndex: DOGU_DEFS.length,
-      activeBoss: null,
+      shake: 12,
+      hitstop: 0,
+      muraHealTick: 0,
+      newMurasThisRun: snap.newMurasThisRun || 0,
+      visitedMurasThisRun: new Set(snap.visitedMuras || []),
+      visitedLandmarksThisRun: new Set(snap.visitedLandmarks || []),
+      visitBonusStep: 999,
+      earlyWarned: true, midWarned: true, postMidWarned: true,
+      akahoyaWarned: true, kaishinWarned: true, lateWarned: true,
+      rush180Done: true, rush420Done: true,
+      rush600Done: true, rush780Done: true, rush920Done: true,
+      akahoyaRedBearSpawned: true,
       spawnedRegionBosses: new Set(),
       defeatedRegionBosses: new Set(),
       akahoyaCleared: true,
       plagueKingCleared: true,
-      visitedMurasThisRun: new Set(snap.visitedMuras || []),
-      visitedLandmarksThisRun: new Set(snap.visitedLandmarks || []),
-      lastVisitMilestone: 999,
       frontierWarned: new Set(),
       frontierDeclinedCooldown: {},
-      newMurasThisRun: snap.newMurasThisRun || 0,
-      shake: 12,
-      bannerTimer: 0,
+      miniRushTimer: 9999,
+      rerollsLeft: snap.rerollsLeft || 0,
+      banishesLeft: snap.banishesLeft || 0,
+      banishedIds: new Set(snap.banishedIds || []),
+      revivesLeft: snap.revivesLeft || 0,
+      runCharms: new Set(snap.runCharms || []),
+      evolutions: new Set(snap.evolutions || []),
+      dogs: [],
       weatherParticles: Array.from({ length: 34 }, () => ({
         x: Math.random() * W, y: Math.random() * H,
         spdY: 25 + Math.random() * 45, drift: (Math.random() - 0.5) * 35, size: 2 + Math.random() * 2.5
       })),
       player: pClone,
       partnerHero: {
-        isBoy: !pClone.isBoy,
+        isBoy: !playerIsBoy,
         x: arena.x + 46,
         y: arena.y + 155,
         facingLeft: false,
@@ -2132,14 +2144,16 @@
         dokiHitCd: 0
       },
       enemies: [],
+      dyingEnemies: [],
       projectiles: [],
       enemyProjectiles: [],
       shinkansenRuns: [],
       lavaZones: [],
       pickups: [],
       effects: [],
-      jomonDogs: [],
-      muraCooldowns: {},
+      spawnTimer: 99,
+      bossIndex: DOGU_DEFS.length,
+      activeBoss: null,
       onOnogoroDefeated: () => {
         showOnogoroDialog('defeat', () => {
           endGame(true, 'end_true_jomon');
@@ -2150,7 +2164,7 @@
     // 縄文犬を所持していれば再展開
     const dogLv = pClone.weapons.dog || 0;
     for (let i = 0; i < dogLv; i++) {
-      state.jomonDogs.push({
+      state.dogs.push({
         x: pClone.x + (i - 1) * 34, y: pClone.y + 28,
         facingLeft: false, walkPhase: i * 1.4, biteCd: 0
       });
@@ -2207,10 +2221,17 @@
     const shouldTriggerOnogoroTwist = cleared && !wasOnogoroBattle && endingDef && endingDef.id === 'end_true_jomon';
     if (shouldTriggerOnogoroTwist) {
       pendingOnogoroSnapshot = {
+        isBoy: UI.getSelectedChar() === 'boy',
         player: JSON.parse(JSON.stringify(p)),
         diffConfig: state.diffConfig,
         elapsed: state.elapsed,
         newMurasThisRun: state.newMurasThisRun,
+        rerollsLeft: state.rerollsLeft || 0,
+        banishesLeft: state.banishesLeft || 0,
+        revivesLeft: state.revivesLeft || 0,
+        banishedIds: state.banishedIds ? Array.from(state.banishedIds) : [],
+        runCharms: state.runCharms ? Array.from(state.runCharms) : [],
+        evolutions: state.evolutions ? Array.from(state.evolutions) : [],
         visitedMuras: state.visitedMurasThisRun ? Array.from(state.visitedMurasThisRun) : [],
         visitedLandmarks: state.visitedLandmarksThisRun ? Array.from(state.visitedLandmarksThisRun) : []
       };
