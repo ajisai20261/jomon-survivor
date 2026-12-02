@@ -277,7 +277,8 @@ window.JomonRender = (() => {
     const visibleEnemies = [];
     for (let i = 0; i < state.enemies.length; i++) {
       const e = state.enemies[i];
-      if (Math.abs(e.x - p.x) < vW * 0.65 && Math.abs(e.y - p.y) < vH * 0.65) {
+      const padX = e.futureKind === 'shinkansen' ? 180 : 0;
+      if (Math.abs(e.x - p.x) < vW * 0.65 + padX && Math.abs(e.y - p.y) < vH * 0.65) {
         visibleEnemies.push(e);
       }
     }
@@ -286,6 +287,26 @@ window.JomonRender = (() => {
     for (let i = 0; i < visibleEnemies.length; i++) {
       const e = visibleEnemies[i];
       const sx = e.x - camX, sy = e.y - camY;
+      if (e.futureKind === 'shinkansen') {
+        const d = e.dir || 1;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(sx - d * 240, sy - 10);
+        ctx.lineTo(sx + d * 60, sy - 10);
+        ctx.moveTo(sx - d * 200, sy + 12);
+        ctx.lineTo(sx + d * 40, sy + 12);
+        ctx.stroke();
+        // 破壊可能HPバー
+        const barW = 110;
+        const ratio = Math.max(0, e.hp / Math.max(1, e.maxHp));
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillRect(sx - barW / 2, sy - 42, barW, 7);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(sx - barW / 2 + 1, sy - 41, (barW - 2) * ratio, 5);
+        ctx.restore();
+      }
       if (e.isByorei) {
         ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
         ctx.beginPath(); ctx.arc(sx, sy, 100, 0, Math.PI * 2); ctx.fill();
@@ -487,41 +508,26 @@ window.JomonRender = (() => {
       }
     }
 
-    // オノゴロ決戦：新幹線（予兆レール＆超高速通過）
+    // オノゴロ決戦：新幹線（予兆レール表示）
     if (state.shinkansenRuns && state.shinkansenRuns.length > 0) {
       for (const tr of state.shinkansenRuns) {
+        if (tr.warnTimer <= 0) continue;
         const sy = tr.y - camY;
-        if (tr.warnTimer > 0) {
-          const blink = 0.45 + 0.55 * Math.abs(Math.sin(sec * 18));
-          ctx.save();
-          ctx.globalAlpha = blink;
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
-          ctx.fillRect(0, sy - 30, vW, 60);
-          ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 3;
-          ctx.setLineDash([20, 12]);
-          ctx.beginPath(); ctx.moveTo(0, sy - 26); ctx.lineTo(vW, sy - 26); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, sy + 26); ctx.lineTo(vW, sy + 26); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.font = 'bold 16px sans-serif';
-          ctx.fillStyle = '#fef08a';
-          ctx.fillText(tr.dir > 0 ? '⚠ 新幹線接近 >>>' : '<<< 新幹線接近 ⚠', vW / 2, sy);
-          ctx.restore();
-        } else {
-          const sx = tr.x - camX;
-          ctx.save();
-          // ソニック残像ライン
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-          ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.moveTo(sx - tr.dir * 260, sy - 10);
-          ctx.lineTo(sx + tr.dir * 60, sy - 10);
-          ctx.moveTo(sx - tr.dir * 220, sy + 12);
-          ctx.lineTo(sx + tr.dir * 40, sy + 12);
-          ctx.stroke();
-          drawEntity(ctx, 'future_shinkansen', sx, sy, 230, { flip: tr.dir < 0, shadow: true, shadowScale: 1.2 });
-          ctx.restore();
-        }
+        const blink = 0.45 + 0.55 * Math.abs(Math.sin(sec * 18));
+        ctx.save();
+        ctx.globalAlpha = blink;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+        ctx.fillRect(0, sy - 30, vW, 60);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([20, 12]);
+        ctx.beginPath(); ctx.moveTo(0, sy - 26); ctx.lineTo(vW, sy - 26); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, sy + 26); ctx.lineTo(vW, sy + 26); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(tr.dir > 0 ? '⚠ 新幹線接近 >>>' : '<<< 新幹線接近 ⚠', vW / 2, sy);
+        ctx.restore();
       }
     }
 

@@ -422,6 +422,12 @@ window.JomonEntities = (() => {
         spawnPickup(state, 'meat', e.x, e.y, 5);
       }
 
+      if (e.futureKind === 'shinkansen') {
+        state.shake = Math.max(state.shake, 11);
+        state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 150, color: '#38bdf8', life: 0.55, maxLife: 0.55 });
+        state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 95, color: '#fbbf24', life: 0.4, maxLife: 0.4 });
+        state.effects.push({ type: 'dmg', x: e.x, y: e.y - 34, text: '新幹線撃破！', color: '#7dd3fc', life: 1.1 });
+      }
       if (e.isBoss) {
         if (state.activeBoss === e) state.activeBoss = null;
         if (e.isOnogoroBoss) {
@@ -1889,26 +1895,49 @@ window.JomonEntities = (() => {
       }
     }
 
-    // 新幹線（超高速横断ギミック）
+    // 新幹線（予兆完了後に破壊可能な実体エネミーとして発車！）
+    const arena = state.onogoroArena || { x: p.x, y: p.y, r: 680 };
     if (state.shinkansenRuns && state.shinkansenRuns.length > 0) {
+      const hpMult = (state.diffConfig && state.diffConfig.enemyHpMult) || 1.0;
       for (let i = state.shinkansenRuns.length - 1; i >= 0; i--) {
         const tr = state.shinkansenRuns[i];
-        if (tr.warnTimer > 0) {
-          tr.warnTimer -= dt;
-          if (tr.warnTimer <= 0) {
-            state.shake = Math.max(state.shake, 7);
-          }
-        } else {
-          tr.x += tr.dir * tr.spd * dt;
-          if (!tr.hitPlayer && Math.abs(p.y - tr.y) < 42 && Math.abs(p.x - tr.x) < 120) {
-            tr.hitPlayer = true;
-            damagePlayer(tr.dmg, 0, 0);
-            p.x += tr.dir * 40;
-          }
-          if ((tr.dir > 0 && tr.x > tr.endX + 260) || (tr.dir < 0 && tr.x < tr.startX - 260)) {
-            state.shinkansenRuns.splice(i, 1);
-          }
+        tr.warnTimer -= dt;
+        if (tr.warnTimer <= 0) {
+          state.shake = Math.max(state.shake, 7);
+          const trainHp = Math.round(920 * hpMult);
+          state.enemies.push({
+            x: tr.dir > 0 ? arena.x - arena.r - 180 : arena.x + arena.r + 180,
+            y: tr.y,
+            hp: trainHp,
+            maxHp: trainHp,
+            spd: 740,
+            r: 44,
+            size: 220,
+            sprite: 'future_shinkansen',
+            xpVal: 0,
+            shellChance: 0,
+            kbResist: 0,
+            kbX: 0,
+            kbY: 0,
+            hitStun: 0,
+            aiSeed: 0,
+            isBoss: false,
+            isElite: true,
+            isFutureSummon: true,
+            futureKind: 'shinkansen',
+            dir: tr.dir,
+            facingLeft: tr.dir < 0,
+            flashTimer: 0
+          });
+          state.shinkansenRuns.splice(i, 1);
         }
+      }
+    }
+    // 画面外へ抜け切った新幹線を整理
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      if (e.futureKind === 'shinkansen' && Math.abs(e.x - arena.x) > arena.r + 360) {
+        state.enemies.splice(i, 1);
       }
     }
   }
@@ -1917,14 +1946,29 @@ window.JomonEntities = (() => {
     const ph = state.partnerHero;
     if (!ph) return;
     const p = state.player;
-    ph.orbitPhase = (ph.orbitPhase || 0) + dt * 1.1;
-    const targetX = p.x + Math.cos(ph.orbitPhase + Math.PI * 0.75) * 68;
-    const targetY = p.y + Math.sin(ph.orbitPhase + Math.PI * 0.75) * 52;
-    const dx = targetX - ph.x, dy = targetY - ph.y;
-    ph.x += dx * Math.min(1, dt * 6.5);
-    ph.y += dy * Math.min(1, dt * 6.5);
-    ph.facingLeft = Math.abs(dx) > 2 ? dx < 0 : p.facingLeft;
-    ph.walkPhase = (ph.walkPhase || 0) + dt * 9;
+    const pivot = state.onogoroArena || { x: p.x, y: p.y, r: 680 };
+    let dx = p.x - pivot.x;
+    let dy = p.y - pivot.y;
+    const distFromPivot = Math.hypot(dx, dy);
+    let targetX = pivot.x - dx;
+    let targetY = pivot.y - dy;
+    // 主人公が中央付近にいる時も重ならないよう対面へ120px離す
+    if (distFromPivot < 95) {
+      const fallbackAng = Math.atan2(ph.y - pivot.y, ph.x - pivot.x) || -Math.PI * 0.5;
+      targetX = pivot.x + Math.cos(fallbackAng) * 120;
+      targetY = pivot.y + Math.sin(fallbackAng) * 120;
+    }
+    const mdx = targetX - pivot.x, mdy = targetY - pivot.y;
+    const md = Math.hypot(mdx, mdy);
+    if (md > pivot.r - 36) {
+      targetX = pivot.x + (mdx / md) * (pivot.r - 36);
+      targetY = pivot.y + (mdy / md) * (pivot.r - 36);
+    }
+    const stepX = targetX - ph.x, stepY = targetY - ph.y;
+    ph.x += stepX * Math.min(1, dt * 8.5);
+    ph.y += stepY * Math.min(1, dt * 8.5);
+    ph.facingLeft = !p.facingLeft;
+    ph.walkPhase = (ph.walkPhase || 0) + (Math.hypot(stepX, stepY) > 3 ? dt * 10 : dt * 3);
 
     const target = getNearestEnemy(state);
     const dmgScale = p.atkMult || 1.0;

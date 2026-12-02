@@ -1078,6 +1078,9 @@
       if (e.isBoss) {
         updateBossBehavior(state, e, dt, damagePlayer);
         if (!state) return;
+      } else if (e.futureKind === 'shinkansen') {
+        e.x += (e.dir || 1) * e.spd * dt;
+        e.facingLeft = (e.dir || 1) < 0;
       } else if (e.isRaider) {
         const ang = Math.atan2(p.y - e.y, p.x - e.x);
         const isArcher = e.sprite === 'raider_girl';
@@ -2133,8 +2136,8 @@
       partnerHero: {
         isBoy: !playerIsBoy,
         x: arena.x + 46,
-        y: arena.y + 155,
-        facingLeft: false,
+        y: arena.y - 155,
+        facingLeft: true,
         walkPhase: 0,
         orbitPhase: 0,
         spearCd: 0.4,
