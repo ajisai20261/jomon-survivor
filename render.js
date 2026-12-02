@@ -191,18 +191,43 @@ window.JomonRender = (() => {
         const sx = lz.x - camX, sy = lz.y - camY;
         if (sx < -lz.r - 20 || sx > vW + lz.r + 20 || sy < -lz.r - 20 || sy > vH + lz.r + 20) continue;
         const alpha = Math.min(1, lz.life / 0.6);
-        const pulse = 1 + Math.sin(sec * 8 + lz.x) * 0.05;
+        const pulse = 1 + Math.sin(sec * 8 + lz.x) * 0.06;
+        const rOut = lz.r * pulse;
         ctx.save();
-        ctx.globalAlpha = 0.45 * alpha;
-        ctx.fillStyle = '#ea580c';
-        ctx.beginPath(); ctx.arc(sx, sy, lz.r * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 0.65 * alpha;
-        ctx.fillStyle = '#fb923c';
-        ctx.beginPath(); ctx.arc(sx, sy, lz.r * 0.58 * pulse, 0, Math.PI * 2); ctx.fill();
+        // 外周の黒曜石・焦土リム
+        ctx.globalAlpha = 0.55 * alpha;
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath(); ctx.arc(sx, sy, rOut * 1.06, 0, Math.PI * 2); ctx.fill();
+        // マグマ層
+        const grad = ctx.createRadialGradient(sx, sy, rOut * 0.12, sx, sy, rOut);
+        grad.addColorStop(0, '#fef08a');
+        grad.addColorStop(0.45, '#f97316');
+        grad.addColorStop(1, '#9a3412');
+        ctx.globalAlpha = 0.72 * alpha;
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(sx, sy, rOut, 0, Math.PI * 2); ctx.fill();
+        // 放射状の溶岩亀裂
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2;
-        ctx.globalAlpha = 0.7 * alpha;
-        ctx.beginPath(); ctx.arc(sx, sy, lz.r * pulse, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 2.2;
+        ctx.globalAlpha = 0.75 * alpha;
+        for (let k = 0; k < 5; k++) {
+          const ca = (lz.x * 0.03) + (Math.PI * 2 / 5) * k + Math.sin(sec * 2 + k) * 0.08;
+          ctx.beginPath();
+          ctx.moveTo(sx + Math.cos(ca) * (rOut * 0.18), sy + Math.sin(ca) * (rOut * 0.18));
+          ctx.lineTo(sx + Math.cos(ca + 0.18) * (rOut * 0.55), sy + Math.sin(ca + 0.18) * (rOut * 0.55));
+          ctx.lineTo(sx + Math.cos(ca - 0.05) * (rOut * 0.92), sy + Math.sin(ca - 0.05) * (rOut * 0.92));
+          ctx.stroke();
+        }
+        // 沸き立つ火の粉
+        for (let b = 0; b < 4; b++) {
+          const ph = (sec * 2.2 + b * 0.27 + lz.y * 0.01) % 1;
+          const ba = b * 1.7 + lz.x;
+          const bx = sx + Math.cos(ba) * (rOut * 0.55 * (1 - ph * 0.3));
+          const by = sy + Math.sin(ba) * (rOut * 0.4) - ph * 26;
+          ctx.fillStyle = b % 2 === 0 ? '#fef08a' : '#fb923c';
+          ctx.globalAlpha = (1 - ph) * alpha * 0.9;
+          ctx.beginPath(); ctx.arc(bx, by, 3.2 * (1 - ph * 0.5), 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
       }
     }
@@ -464,16 +489,36 @@ window.JomonRender = (() => {
       ctx.beginPath(); ctx.arc(pCx, pCy, 31 + Math.sin(sec * 10) * 3, 0, Math.PI * 2); ctx.stroke();
     }
     if ((p.weapons.jade_barrier || 0) > 0 && p.jadeBarrierReady) {
-      const rB = 34 + Math.sin(sec * 5) * 2;
+      const rB = 36 + Math.sin(sec * 5) * 2.2;
       ctx.save();
+      const gradB = ctx.createRadialGradient(pCx, pCy, rB * 0.35, pCx, pCy, rB);
+      gradB.addColorStop(0, 'rgba(52, 211, 153, 0.04)');
+      gradB.addColorStop(1, 'rgba(16, 185, 129, 0.28)');
+      ctx.fillStyle = gradB;
+      ctx.beginPath(); ctx.arc(pCx, pCy, rB, 0, Math.PI * 2); ctx.fill();
+      // 回転する翡翠の八角結界リング
+      ctx.strokeStyle = 'rgba(110, 231, 183, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const oa = sec * 1.4 + (Math.PI * 2 / 8) * i;
+        const ox = pCx + Math.cos(oa) * (rB * 0.94);
+        const oy = pCy + Math.sin(oa) * (rB * 0.94);
+        if (i === 0) ctx.moveTo(ox, oy); else ctx.lineTo(ox, oy);
+      }
+      ctx.stroke();
       ctx.strokeStyle = '#34d399';
       ctx.lineWidth = 3;
-      ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
-      ctx.beginPath(); ctx.arc(pCx, pCy, rB, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      const gx = pCx + Math.cos(sec * 3.2) * rB;
-      const gy = pCy + Math.sin(sec * 3.2) * rB;
-      ctx.fillStyle = '#a7f3d0';
-      ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(pCx, pCy, rB, 0, Math.PI * 2); ctx.stroke();
+      for (let b = 0; b < 2; b++) {
+        const ga = sec * 3.4 + b * Math.PI;
+        const gx = pCx + Math.cos(ga) * rB;
+        const gy = pCy + Math.sin(ga) * rB;
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath(); ctx.arc(gx, gy, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ecfdf5';
+        ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -612,45 +657,87 @@ window.JomonRender = (() => {
         const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.48));
         const sx1 = ef.x1 - camX, sy1 = ef.y1 - camY;
         const sx2 = ef.x2 - camX, sy2 = ef.y2 - camY;
-        const curX = sx1 + (sx2 - sx1) * Math.min(1, progress * 1.6);
-        const curY = sy1 + (sy2 - sy1) * Math.min(1, progress * 1.6);
+        const ext = Math.min(1, progress * 1.75);
+        const curX = sx1 + (sx2 - sx1) * ext;
+        const curY = sy1 + (sy2 - sy1) * ext;
         const dx = curX - sx1, dy = curY - sy1;
         const len = Math.hypot(dx, dy);
         ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - progress * 0.85);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 10;
+        // 氷の裂け目オーラ
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 14;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(sx1, sy1);
-        const segs = 6;
+        const segs = 7;
         const perpX = len > 0 ? -dy / len : 0, perpY = len > 0 ? dx / len : 0;
+        const pts = [{ x: sx1, y: sy1 }];
         for (let s = 1; s <= segs; s++) {
           const t = s / segs;
-          const jit = (s === segs) ? 0 : ((s % 2 === 0 ? 1 : -1) * 9);
-          ctx.lineTo(sx1 + dx * t + perpX * jit, sy1 + dy * t + perpY * jit);
+          const jit = (s === segs) ? 0 : ((s % 2 === 0 ? 1 : -1) * 11);
+          const px = sx1 + dx * t + perpX * jit;
+          const py = sy1 + dy * t + perpY * jit;
+          pts.push({ x: px, y: py });
+          ctx.lineTo(px, py);
         }
         ctx.stroke();
-        ctx.strokeStyle = '#e0f2fe';
-        ctx.lineWidth = 4;
+        // 氷柱の突起（御神渡りの氷稜）
+        for (let s = 1; s < pts.length; s++) {
+          const pt = pts[s];
+          const side = s % 2 === 0 ? 1 : -1;
+          const h = 14 + (s % 3) * 6;
+          ctx.fillStyle = s % 2 === 0 ? 'rgba(186, 230, 253, 0.85)' : 'rgba(125, 211, 252, 0.78)';
+          ctx.beginPath();
+          ctx.moveTo(pt.x - 5, pt.y);
+          ctx.lineTo(pt.x + perpX * side * 6, pt.y - h);
+          ctx.lineTo(pt.x + 5, pt.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#f0f9ff';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s].x, pts[s].y);
         ctx.stroke();
         ctx.restore();
       } else if (ef.type === 'trunk_sweep') {
         const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.28));
         const sx = ef.x - camX, sy = ef.y - camY;
         ctx.save();
-        ctx.globalAlpha = Math.max(0, 1 - progress * 0.9);
-        ctx.fillStyle = 'rgba(125, 211, 252, 0.26)';
+        ctx.globalAlpha = Math.max(0, 1 - progress * 0.88);
+        const curRad = ef.radius * (0.42 + progress * 0.68);
+        const grad = ctx.createRadialGradient(sx, sy, curRad * 0.2, sx, sy, curRad);
+        grad.addColorStop(0, 'rgba(186, 230, 253, 0.05)');
+        grad.addColorStop(0.7, 'rgba(125, 211, 252, 0.34)');
+        grad.addColorStop(1, 'rgba(224, 242, 254, 0.55)');
+        ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.arc(sx, sy, ef.radius * (0.45 + progress * 0.65), ef.angle - ef.halfArc, ef.angle + ef.halfArc);
+        ctx.arc(sx, sy, curRad, ef.angle - ef.halfArc, ef.angle + ef.halfArc);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#bae6fd';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(sx, sy, ef.radius * (0.55 + progress * 0.55), ef.angle - ef.halfArc, ef.angle + ef.halfArc);
-        ctx.stroke();
+        // 多重の烈風アーク
+        for (let ring = 0; ring < 3; ring++) {
+          ctx.strokeStyle = ring === 0 ? '#ffffff' : (ring === 1 ? '#bae6fd' : '#38bdf8');
+          ctx.lineWidth = ring === 0 ? 5.5 : 3.5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, curRad * (1 - ring * 0.14), ef.angle - ef.halfArc * (1 - ring * 0.08), ef.angle + ef.halfArc * (1 - ring * 0.08));
+          ctx.stroke();
+        }
+        // 太古の牙アイコンを弧に沿ってスイープ描画
+        const tuskAsset = ASSETS.icon_trunk;
+        if (tuskAsset && tuskAsset.isExternal) {
+          const sweepAng = (ef.angle - ef.halfArc * 0.65) + (ef.halfArc * 1.3) * Math.min(1, progress * 1.35);
+          const tx = sx + Math.cos(sweepAng) * (curRad * 0.72);
+          const ty = sy + Math.sin(sweepAng) * (curRad * 0.72);
+          ctx.save();
+          ctx.translate(tx, ty);
+          ctx.rotate(sweepAng + Math.PI * 0.25);
+          ctx.drawImage(tuskAsset.source, -26, -26, 52, 52);
+          ctx.restore();
+        }
         ctx.restore();
       } else if (ef.type === 'boss_aoe') {
         const progress = 1 - Math.max(0, ef.life / (ef.maxLife || 0.85));

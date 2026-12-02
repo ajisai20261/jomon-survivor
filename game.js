@@ -522,6 +522,15 @@
       Audio.seHit(true, true);
       state.effects.push({ type: 'ring', x: p.x, y: p.y, r: 165, color: '#34d399', life: 0.45 });
       state.effects.push({ type: 'dmg', x: p.x, y: p.y - 28, text: '翡翠結界!', color: '#34d399', life: 0.85 });
+      for (let sp = 0; sp < 12; sp++) {
+        const sa = (Math.PI * 2 / 12) * sp + Math.random() * 0.25;
+        const spd = 130 + Math.random() * 110;
+        state.effects.push({
+          type: 'spark', x: p.x, y: p.y,
+          vx: Math.cos(sa) * spd, vy: Math.sin(sa) * spd,
+          color: sp % 2 === 0 ? '#34d399' : '#a7f3d0', size: 5.5, life: 0.42, maxLife: 0.42
+        });
+      }
       const counterDmg = 25 + jadeLv * 12;
       for (let i = state.enemies.length - 1; i >= 0; i--) {
         const e = state.enemies[i];

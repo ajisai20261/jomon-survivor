@@ -1304,6 +1304,15 @@ window.JomonEntities = (() => {
           }
           state.lavaZones.push({ x: tx, y: ty, r: zoneR, dmg: zoneDmg, tick: 0.05, life: isEvo ? 4.2 : 3.4, maxLife: isEvo ? 4.2 : 3.4 });
           state.effects.push({ type: 'ring', x: tx, y: ty, r: zoneR * (isEvo ? 1.15 : 0.7), color: isEvo ? '#ef4444' : '#fb923c', life: 0.35 });
+          for (let sp = 0; sp < (isEvo ? 8 : 5); sp++) {
+            const sa = Math.random() * Math.PI * 2;
+            const spd = 45 + Math.random() * 90;
+            state.effects.push({
+              type: 'spark', x: tx, y: ty,
+              vx: Math.cos(sa) * spd, vy: Math.sin(sa) * spd - 40,
+              color: sp % 2 === 0 ? '#fde047' : '#fb923c', size: isEvo ? 5 : 3.8, life: 0.35, maxLife: 0.35
+            });
+          }
           if (isEvo) {
             for (let j = state.enemies.length - 1; j >= 0; j--) {
               const e = state.enemies[j];
@@ -1349,6 +1358,14 @@ window.JomonEntities = (() => {
           const x2 = p.x + Math.cos(a) * reach;
           const y2 = p.y + Math.sin(a) * reach;
           state.effects.push({ type: 'omiwatari_crack', x1: p.x, y1: p.y, x2, y2, life: 0.48, maxLife: 0.48 });
+          for (let sp = 0; sp < 2; sp++) {
+            const frac = 0.4 + sp * 0.4;
+            state.effects.push({
+              type: 'spark', x: p.x + Math.cos(a) * reach * frac, y: p.y + Math.sin(a) * reach * frac,
+              vx: Math.cos(a + (sp === 0 ? 0.5 : -0.5)) * 90, vy: Math.sin(a + (sp === 0 ? 0.5 : -0.5)) * 90 - 25,
+              color: '#e0f2fe', size: 4, life: 0.28, maxLife: 0.28
+            });
+          }
           for (let j = state.enemies.length - 1; j >= 0; j--) {
             const e = state.enemies[j];
             if (distPointToSeg(e.x, e.y, p.x, p.y, x2, y2) <= (isEvo ? 34 : 26) + e.r) {
