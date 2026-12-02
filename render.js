@@ -186,6 +186,23 @@ window.JomonRender = (() => {
 
     World.renderWorldObjects(ctx, state, camX, camY, vW, vH, sea, isAkahoya, isLate);
 
+    // オノゴロ決戦：淡路島・国生みの結界リング
+    if (state.onogoroArena) {
+      const ar = state.onogoroArena;
+      const ax = ar.x - camX, ay = ar.y - camY;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([18, 10]);
+      ctx.lineDashOffset = -sec * 42;
+      ctx.beginPath(); ctx.arc(ax, ay, ar.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.arc(ax, ay, ar.r + 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
     if (state.lavaZones && state.lavaZones.length > 0) {
       for (const lz of state.lavaZones) {
         const sx = lz.x - camX, sy = lz.y - camY;
@@ -468,6 +485,71 @@ window.JomonRender = (() => {
         ctx.fillStyle = '#fffbeb';
         ctx.beginPath(); ctx.arc(sx, sy, Math.max(2.5, ep.r * 0.42), 0, Math.PI * 2); ctx.fill();
       }
+    }
+
+    // オノゴロ決戦：新幹線（予兆レール＆超高速通過）
+    if (state.shinkansenRuns && state.shinkansenRuns.length > 0) {
+      for (const tr of state.shinkansenRuns) {
+        const sy = tr.y - camY;
+        if (tr.warnTimer > 0) {
+          const blink = 0.45 + 0.55 * Math.abs(Math.sin(sec * 18));
+          ctx.save();
+          ctx.globalAlpha = blink;
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          ctx.fillRect(0, sy - 30, vW, 60);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([20, 12]);
+          ctx.beginPath(); ctx.moveTo(0, sy - 26); ctx.lineTo(vW, sy - 26); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, sy + 26); ctx.lineTo(vW, sy + 26); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = 'bold 16px sans-serif';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(tr.dir > 0 ? '⚠ 新幹線接近 >>>' : '<<< 新幹線接近 ⚠', vW / 2, sy);
+          ctx.restore();
+        } else {
+          const sx = tr.x - camX;
+          ctx.save();
+          // ソニック残像ライン
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(sx - tr.dir * 260, sy - 10);
+          ctx.lineTo(sx + tr.dir * 60, sy - 10);
+          ctx.moveTo(sx - tr.dir * 220, sy + 12);
+          ctx.lineTo(sx + tr.dir * 40, sy + 12);
+          ctx.stroke();
+          drawEntity(ctx, 'future_shinkansen', sx, sy, 230, { flip: tr.dir < 0, shadow: true, shadowScale: 1.2 });
+          ctx.restore();
+        }
+      }
+    }
+
+    // オノゴロ決戦：相棒主人公（ナギ＆ナミ共闘）
+    if (state.partnerHero) {
+      const ph = state.partnerHero;
+      const phx = ph.x - camX, phy = ph.y - camY;
+      const pCxTmp = vW / 2, pCyTmp = vH / 2;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(pCxTmp, pCyTmp); ctx.lineTo(phx, phy); ctx.stroke();
+      ctx.setLineDash([]);
+      // 相棒がナミの場合、周囲に縄文土器 Lv.MAX（3個）を描画
+      if (!ph.isBoy) {
+        const orbR = 76;
+        for (let o = 0; o < 3; o++) {
+          const oa = (ph.dokiAngle || 0) + (Math.PI * 2 / 3) * o;
+          drawEntity(ctx, 'doki', phx + Math.cos(oa) * orbR, phy + Math.sin(oa) * orbR, 30, { shadow: false });
+        }
+      }
+      const pBob = Math.sin(ph.walkPhase || 0) * 3;
+      drawEntity(ctx, ph.isBoy ? 'boy' : 'girl', phx, phy, 60, { flip: ph.facingLeft, bob: pBob, shadow: true });
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(ph.isBoy ? 'ナギ (Lv.MAX)' : 'ナミ (Lv.MAX)', phx, phy - 38);
+      ctx.restore();
     }
 
     const elevNow = getElevation(p.x / WORLD_SIZE, p.y / WORLD_SIZE);

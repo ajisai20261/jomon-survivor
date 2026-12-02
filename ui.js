@@ -3,7 +3,7 @@
 // =========================================================================
 window.JomonUI = (() => {
   const {
-    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ENDING_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
+    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ONOGORO_DEF, ENDING_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
     DIFFICULTY_TIERS,
     getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel, getKaizukaInfo, getActiveDifficultyConfig,
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
@@ -471,8 +471,11 @@ window.JomonUI = (() => {
         const card = document.createElement('div');
         card.className = 'mura-card' + (isDone ? '' : ' locked');
         if (isDone) {
+          const onogoroMedal = (ed.id === 'end_true_jomon' && saveData.onogoroDefeated)
+            ? ` <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:linear-gradient(135deg,#dc2626,#f59e0b);color:#fff;font-size:10.5px;font-weight:bold;box-shadow:0 0 8px rgba(245,158,11,0.6);">🏆 オノゴロ討伐済</span>`
+            : '';
           card.innerHTML =
-            `<div style="font-size:11px;color:#fcd34d;font-weight:bold;">[${ed.category}] ${ed.badge}</div>` +
+            `<div style="font-size:11px;color:#fcd34d;font-weight:bold;">[${ed.category}] ${ed.badge}${onogoroMedal}</div>` +
             `<div style="font-size:14px;font-weight:bold;color:#fef3c7;margin:2px 0 6px;">${ed.title}</div>` +
             (imgUrl ? `<img src="${imgUrl}" style="width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.16);margin-bottom:6px;">` : '') +
             `<div style="font-size:11.5px;color:#e7e5e4;line-height:1.55;white-space:pre-line;">${ed.story}</div>`;
@@ -491,8 +494,9 @@ window.JomonUI = (() => {
       const regDefs = REGION_BOSS_DEFS || [];
       const defeatedSpiritCnt = spiritDefs.filter(d => (saveData.doguLevels[d.id] || 0) > 0).length;
       const defeatedRegCnt = regDefs.filter(rb => Array.isArray(saveData.defeatedRegionBosses) && saveData.defeatedRegionBosses.includes(rb.id)).length;
-      const totalCnt = spiritDefs.length + regDefs.length;
-      const doneCnt = defeatedSpiritCnt + defeatedRegCnt;
+      const onogoroDone = saveData.onogoroDefeated ? 1 : 0;
+      const totalCnt = spiritDefs.length + regDefs.length + 1;
+      const doneCnt = defeatedSpiritCnt + defeatedRegCnt + onogoroDone;
       if (titleEl) {
         titleEl.innerHTML = `縄文図鑑（<span id="muraBookCnt">${doneCnt}</span>/<span id="muraBookTotal">${totalCnt}</span>）`;
       }
@@ -534,6 +538,26 @@ window.JomonUI = (() => {
             `<div style="font-size:11px;color:#78716c;margin-top:2px;">大マップの ★ 付近で遭遇する隠しボス</div></div>`;
         regBox.appendChild(card);
       });
+
+      if (ONOGORO_DEF) {
+        const onoHeader = document.createElement('div');
+        onoHeader.style.cssText = 'font-size:13px;font-weight:bold;color:#f87171;margin:14px 0 8px;';
+        onoHeader.textContent = `⚡ 真の隠しボス（${onogoroDone}/1）`;
+        regBox.appendChild(onoHeader);
+
+        const onoCard = document.createElement('div');
+        onoCard.className = 'mura-card' + (onogoroDone ? '' : ' locked');
+        onoCard.style.cssText = 'display:flex;align-items:center;gap:10px;border-color:' + (onogoroDone ? 'rgba(248,113,113,0.65)' : 'rgba(255,255,255,0.12)') + ';';
+        const onoUrl = (ASSETS[ONOGORO_DEF.sprite] && ASSETS[ONOGORO_DEF.sprite].url) ? ASSETS[ONOGORO_DEF.sprite].url : '';
+        onoCard.innerHTML = onogoroDone
+          ? `${onoUrl ? `<img src="${onoUrl}" style="width:54px;height:54px;object-fit:contain;flex-shrink:0;">` : ''}` +
+            `<div><div style="font-size:13px;font-weight:bold;color:#fca5a5;">${ONOGORO_DEF.name} <span style="font-size:11px;color:#fbbf24;">[${ONOGORO_DEF.title}]</span></div>` +
+            `<div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;line-height:1.45;">${ONOGORO_DEF.lore}</div></div>`
+          : `<div style="width:54px;height:54px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#78716c;flex-shrink:0;">？</div>` +
+            `<div><div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(国生みの地・淡路島)</span></div>` +
+            `<div style="font-size:11px;color:#78716c;margin-top:2px;">真・縄文サバイバー到達の先に待ち受ける存在</div></div>`;
+        regBox.appendChild(onoCard);
+      }
       return;
     }
 
@@ -953,6 +977,9 @@ window.JomonUI = (() => {
     };
 
     document.getElementById('backTitleBtn').onclick = () => {
+      if (typeof window.JomonOnogoroTwistHook === 'function' && window.JomonOnogoroTwistHook()) {
+        return;
+      }
       document.getElementById('resultScreen').classList.add('hidden');
       document.getElementById('titleScreen').classList.remove('hidden');
       Audio.setMode('title');

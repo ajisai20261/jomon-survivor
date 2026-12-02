@@ -329,6 +329,7 @@ window.JomonData = (() => {
     defeatedRegionBosses: [],
     discoveredLandmarks: [],
     unlockedEndings: [],
+    onogoroDefeated: false,
     doguLevels: {}, equippedDogu: null,
     upgrades: { atk: 0, hp: 0, spd: 0, mag: 0 },
     rerollLv: 0, banishLv: 0, reviveLv: 0,
@@ -344,6 +345,7 @@ window.JomonData = (() => {
   if (!Array.isArray(saveData.defeatedRegionBosses)) saveData.defeatedRegionBosses = [];
   if (!Array.isArray(saveData.discoveredLandmarks)) saveData.discoveredLandmarks = [];
   if (!Array.isArray(saveData.unlockedEndings)) saveData.unlockedEndings = [];
+  if (typeof saveData.onogoroDefeated !== 'boolean') saveData.onogoroDefeated = false;
   const MAX_DOGU_LV = 5;
   if (!saveData.doguLevels) saveData.doguLevels = {};
   Object.keys(saveData.doguLevels).forEach(k => {
@@ -368,6 +370,7 @@ window.JomonData = (() => {
     saveData.defeatedRegionBosses = [];
     saveData.discoveredLandmarks = [];
     saveData.unlockedEndings = [];
+    saveData.onogoroDefeated = false;
     saveData.doguLevels = {};
     saveData.equippedDogu = null;
     saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
@@ -398,8 +401,30 @@ window.JomonData = (() => {
     { id: 1, minKaizukaLv: 4, name: '荒ぶる大地', desc: '敵強（XP×1.25 / 貝殻×1.5）', enemyHpMult: 1.35, enemyAtkMult: 1.2, enemySpdMult: 1.08, xpMult: 1.25, shellMult: 1.5 },
     { id: 2, minKaizukaLv: 7, name: '修羅の列島', desc: '敵激強（XP×1.5 / 貝殻×2.5）', enemyHpMult: 1.85, enemyAtkMult: 1.45, enemySpdMult: 1.15, xpMult: 1.5, shellMult: 2.5 },
     { id: 3, minKaizukaLv: 10, name: '神話の試練', desc: '超強い（XP×2.0 / 貝殻×4.0）', enemyHpMult: 2.6, enemyAtkMult: 1.8, enemySpdMult: 1.22, xpMult: 2.0, shellMult: 4.0 },
-    { id: -1, minKaizukaLv: 1, isTourMode: true, name: '観光モード（地形探索）', desc: '高速移動・無限丸木船・無敵（※記録は残りません）', enemyHpMult: 1.0, enemyAtkMult: 0, enemySpdMult: 1.0, xpMult: 1.0, shellMult: 0 }
+    { id: -1, minKaizukaLv: 1, isTourMode: true, name: '観光モード（地形探索）', desc: '高速移動・無限丸木船・無敵（※記録は残りません）', enemyHpMult: 1.0, enemyAtkMult: 0, enemySpdMult: 1.0, xpMult: 1.0, shellMult: 0 },
+    { id: 99, minKaizukaLv: 1, isOnogoroTest: true, name: '【テスト】オノゴロ決戦', desc: '「許サン…！」演出〜淡路島オノゴロ戦を即座にテスト（強化ビルド支給）', enemyHpMult: 1.0, enemyAtkMult: 1.0, enemySpdMult: 1.0, xpMult: 1.0, shellMult: 1.0 }
   ];
+
+  const ONOGORO_DEF = {
+    id: 'boss_onogoro',
+    name: 'オノゴロの巨人',
+    title: '国生みと未来の審判者',
+    sprite: 'boss_onogoro',
+    nx: 0.4590,
+    ny: 0.5768,
+    arenaRadius: 680,
+    lore: '真・縄文サバイバー到達時に国生みの地・淡路島へ降臨する神話の巨人。縄文一万年の継続によって否定された「未来の三千年」の怨念を束ね、ナギとナミの前に立ち塞がる。',
+    introLines: [
+      'イザナギ、イザナミヨ…',
+      'オマエタチハ縄文ヲ続ケ、クニヲ生ムコトヲ拒否シ…未来ヲ捨テルノカ！',
+      '縄文ノ可能性ノタメニ否定サレタ、未来ノ怨ミヲ知レ！'
+    ],
+    defeatLines: [
+      '縄文ガ好キ…ソノ気持チガ…未来ヲ消シタノダ…',
+      'ソコマデ縄文ガ好キナノカ…縄文時代ヲサバイブサセルトハ…',
+      'ダガ、コノ列島ハイツマデモ縄目ノユリカゴニ安寧ヲ過ゴセナイ。イツカ必ズ…縄文ハ…'
+    ]
+  };
 
   function getKaizukaInfo(totalShells = Math.max(saveData.totalDeposited || 0, saveData.shells || 0)) {
     let cur = KAIZUKA_TIERS[0];
@@ -845,6 +870,7 @@ window.JomonData = (() => {
     DOGU_DEFS,
     MAX_DOGU_LV,
     REGION_BOSS_DEFS,
+    ONOGORO_DEF,
     ENDING_DEFS,
     FRONTIER_ZONES,
     CHARMS,

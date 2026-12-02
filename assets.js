@@ -152,6 +152,7 @@ window.JomonAssets = (() => {
       'boar', 'wolf', 'jomon_dog', 'bear', 'brown_bear', 'deer', 'monkey', 'serow', 'orca', 'whale', 'sea_lion', 'jellyfish', 'shark', 'dolphin', 'sea_turtle', 'stingray', 'mamushi', 'habu', 'byorei',
       'boss_boar', 'boss_heart', 'boss_shell', 'boss_flame', 'boss_shakoki',
       'boss_reg_naumann', 'boss_reg_daita', 'boss_reg_akahoya', 'boss_reg_mishaguji', 'boss_reg_jade_dragon', 'boss_reg_plague_king',
+      'boss_onogoro', 'future_haniwa', 'future_heian', 'future_samurai', 'future_shinsengumi', 'future_car', 'future_shinkansen',
       'dogu_boar', 'dogu_heart', 'dogu_shell', 'dogu_flame', 'dogu_shakoki',
       'proj_spear', 'proj_evo_spear', 'proj_stone', 'proj_arrow', 'proj_evo_bow', 'proj_stone_axe',
       'icon_spear', 'icon_sword', 'icon_sling', 'icon_bow', 'icon_canoe_gear',

@@ -2,7 +2,7 @@
 // entities.js : エネミー・精霊ボス・武器・縄文犬・守護土偶ロジック
 // =========================================================================
 window.JomonEntities = (() => {
-  const { WORLD_SIZE, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, saveData, save, getElevation, getSeaLevel } = window.JomonData;
+  const { WORLD_SIZE, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ONOGORO_DEF, saveData, save, getElevation, getSeaLevel } = window.JomonData;
   const Audio = window.JomonAudio;
   const UI = window.JomonUI;
 
@@ -424,6 +424,23 @@ window.JomonEntities = (() => {
 
       if (e.isBoss) {
         if (state.activeBoss === e) state.activeBoss = null;
+        if (e.isOnogoroBoss) {
+          state.enemies = state.enemies.filter(other => other === e);
+          state.enemyProjectiles = [];
+          state.shinkansenRuns = [];
+          state.shake = Math.max(state.shake, 22);
+          state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 320, color: '#fbbf24', life: 0.9, maxLife: 0.9 });
+          state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 220, color: '#ef4444', life: 0.7, maxLife: 0.7 });
+          if (!(state.diffConfig && state.diffConfig.isTourMode)) {
+            saveData.onogoroDefeated = true;
+            save();
+          }
+          state.onogoroDefeatedThisRun = true;
+          if (typeof state.onOnogoroDefeated === 'function') {
+            state.onOnogoroDefeated();
+          }
+          return;
+        }
         if (e.isRegionBoss) {
           if (state.defeatedRegionBosses) state.defeatedRegionBosses.add(e.regionBossId);
           if (Array.isArray(saveData.defeatedRegionBosses) && !saveData.defeatedRegionBosses.includes(e.regionBossId)) {
@@ -1117,6 +1134,188 @@ window.JomonEntities = (() => {
       }
       return;
     }
+
+    // 12. 真・ラスボス：オノゴロの巨人（boss_onogoro）
+    if (e.doguId === 'boss_onogoro') {
+      const arena = state.onogoroArena || { x: e.x, y: e.y, r: 680 };
+      if (dist > 260) {
+        e.x += Math.cos(angToP) * e.spd * 1.05 * dt;
+        e.y += Math.sin(angToP) * e.spd * 1.05 * dt;
+      } else if (dist < 150) {
+        e.x -= Math.cos(angToP) * e.spd * 0.6 * dt;
+        e.y -= Math.sin(angToP) * e.spd * 0.6 * dt;
+      } else {
+        const strafe = angToP + Math.PI * 0.5 * e.orbitDir;
+        e.x += Math.cos(strafe) * e.spd * 0.78 * dt;
+        e.y += Math.sin(strafe) * e.spd * 0.78 * dt;
+      }
+      // アリーナ内に留める
+      const adx = e.x - arena.x, ady = e.y - arena.y;
+      const ad = Math.hypot(adx, ady);
+      if (ad > arena.r - 90) {
+        e.x = arena.x + (adx / ad) * (arena.r - 90);
+        e.y = arena.y + (ady / ad) * (arena.r - 90);
+      }
+      e.facingLeft = Math.cos(angToP) < 0;
+
+      // HP割合に応じた6時代の「否定された未来」召喚フェーズ
+      const hpRatio = e.hp / Math.max(1, e.maxHp);
+      const summonFutureEra = (era) => {
+        const hpMult = (state.diffConfig && state.diffConfig.enemyHpMult) || 1.0;
+        if (era === 1) {
+          // ① ハニワの軍勢
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI * 2 / 6) * i + Math.random() * 0.3;
+            const rDist = 230 + Math.random() * 60;
+            state.enemies.push({
+              x: p.x + Math.cos(a) * rDist, y: p.y + Math.sin(a) * rDist,
+              hp: Math.round(240 * hpMult), maxHp: Math.round(240 * hpMult),
+              spd: 96, r: 18, sprite: 'future_haniwa', size: 56, xpVal: 0, shellChance: 0,
+              kbResist: 0.45, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isFutureSummon: true, futureKind: 'haniwa',
+              facingLeft: Math.cos(a) > 0, flashTimer: 0
+            });
+          }
+          UI.showBanner('【オノゴロ】第一ノ未来…古墳ノ埴輪軍団ヨ、太古ヲ包囲セヨ！', 3800);
+        } else if (era === 2) {
+          // ② 十二単の平安美人
+          for (let i = 0; i < 3; i++) {
+            const a = angToP + (i - 1) * 1.1;
+            state.enemies.push({
+              x: e.x + Math.cos(a) * 140, y: e.y + Math.sin(a) * 140,
+              hp: Math.round(330 * hpMult), maxHp: Math.round(330 * hpMult),
+              spd: 76, r: 20, sprite: 'future_heian', size: 70, xpVal: 0, shellChance: 0,
+              kbResist: 0.4, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isFutureSummon: true, futureKind: 'heian',
+              shootTimer: 1.4 + i * 0.4,
+              facingLeft: Math.cos(a) > 0, flashTimer: 0
+            });
+          }
+          UI.showBanner('【オノゴロ】第二ノ未来…都ノ雅、十二単ノ呪歌ヲ聞ケ！', 3800);
+        } else if (era === 3) {
+          // ③ 馬に乗った鎧武者
+          for (let i = 0; i < 3; i++) {
+            const a = (Math.PI * 2 / 3) * i + Math.random() * 0.4;
+            state.enemies.push({
+              x: arena.x + Math.cos(a) * (arena.r - 120), y: arena.y + Math.sin(a) * (arena.r - 120),
+              hp: Math.round(440 * hpMult), maxHp: Math.round(440 * hpMult),
+              spd: 175, r: 24, sprite: 'future_samurai', size: 86, xpVal: 0, shellChance: 0,
+              kbResist: 0.25, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isFutureSummon: true, futureKind: 'samurai',
+              chargeTimer: 1.5 + i * 0.5, chargeVx: 0, chargeVy: 0, chargeDur: 0,
+              facingLeft: Math.cos(a) > 0, flashTimer: 0
+            });
+          }
+          UI.showBanner('【オノゴロ】第三ノ未来…鉄ト馬ノ戦乱、鎧武者ノ蹄ニ砕ケヨ！', 3800);
+        } else if (era === 4) {
+          // ④ 新選組
+          for (let i = 0; i < 4; i++) {
+            const a = (Math.PI * 2 / 4) * i + 0.4;
+            state.enemies.push({
+              x: p.x + Math.cos(a) * 260, y: p.y + Math.sin(a) * 260,
+              hp: Math.round(350 * hpMult), maxHp: Math.round(350 * hpMult),
+              spd: 168, r: 18, sprite: 'future_shinsengumi', size: 68, xpVal: 0, shellChance: 0,
+              kbResist: 0.4, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isFutureSummon: true, futureKind: 'shinsengumi',
+              dashTimer: 1.2 + i * 0.35,
+              facingLeft: Math.cos(a) > 0, flashTimer: 0
+            });
+          }
+          UI.showBanner('【オノゴロ】第四ノ未来…誠ノ刃、新選組ヨ、太古ヲ斬リ伏セヨ！', 3800);
+        } else if (era === 5) {
+          // ⑤ 自動車
+          for (let i = 0; i < 3; i++) {
+            const side = (i % 2 === 0) ? -1 : 1;
+            const sy = p.y + (i - 1) * 140;
+            const sx = arena.x + side * (arena.r - 70);
+            state.enemies.push({
+              x: sx, y: sy,
+              hp: Math.round(480 * hpMult), maxHp: Math.round(480 * hpMult),
+              spd: 245, r: 24, sprite: 'future_car', size: 96, xpVal: 0, shellChance: 0,
+              kbResist: 0.15, kbX: 0, kbY: 0, hitStun: 0, aiSeed: Math.random() * 50,
+              isBoss: false, isElite: false, isFutureSummon: true, futureKind: 'car',
+              facingLeft: side > 0, flashTimer: 0
+            });
+          }
+          UI.showBanner('【オノゴロ】第五ノ未来…鉄ノ車輪ガ大地ヲ駆ケル、自動車ノ暴走ヨ！', 3800);
+        } else if (era === 6) {
+          // ⑥ 新幹線（超高速横断レール攻撃）
+          if (!state.shinkansenRuns) state.shinkansenRuns = [];
+          const launchTrain = (offsetY, dir) => {
+            const ty = Math.max(arena.y - arena.r + 120, Math.min(arena.y + arena.r - 120, p.y + offsetY));
+            state.shinkansenRuns.push({
+              y: ty,
+              dir,
+              x: dir > 0 ? arena.x - arena.r - 220 : arena.x + arena.r + 220,
+              startX: arena.x - arena.r - 120,
+              endX: arena.x + arena.r + 120,
+              warnTimer: 1.2,
+              maxWarn: 1.2,
+              spd: 1180,
+              dmg: 32,
+              hitPlayer: false
+            });
+          };
+          launchTrain(0, Math.random() < 0.5 ? 1 : -1);
+          launchTrain((Math.random() < 0.5 ? -1 : 1) * 155, Math.random() < 0.5 ? 1 : -1);
+          state.shake = Math.max(state.shake, 10);
+          UI.showBanner('【オノゴロ】終極ノ未来…時速三百粁ノ光弾、新幹線ヨ、縄文ヲ貫ケ！', 4200);
+        }
+      };
+
+      const thresholds = [0.96, 0.82, 0.68, 0.52, 0.36, 0.22];
+      while (e.onogoroPhase < thresholds.length && hpRatio <= thresholds[e.onogoroPhase]) {
+        e.onogoroPhase++;
+        summonFutureEra(e.onogoroPhase);
+        state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 220, color: '#ef4444', life: 0.6, maxLife: 0.6 });
+      }
+
+      // 解放済み時代の定期再召喚（画面が寂しくならないよう上限14体まで）
+      e.summonCooldown = (e.summonCooldown ?? 5.5) - dt;
+      if (e.summonCooldown <= 0 && e.onogoroPhase >= 1) {
+        const currentSummons = state.enemies.filter(en => en.isFutureSummon).length;
+        if (currentSummons < 10) {
+          const pickEra = 1 + Math.floor(Math.random() * Math.min(5, e.onogoroPhase));
+          summonFutureEra(pickEra);
+        }
+        e.summonCooldown = 9.5;
+      }
+
+      // 新幹線フェーズ到達後は定期発車
+      if (e.onogoroPhase >= 6) {
+        e.trainCooldown = (e.trainCooldown ?? 6.2) - dt;
+        if (e.trainCooldown <= 0) {
+          summonFutureEra(6);
+          e.trainCooldown = 6.8;
+        }
+      }
+
+      // オノゴロ自身の攻撃（天沼矛の雷撃AoE＆放射神弾）
+      e.bossTimer -= dt;
+      if (e.bossTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.48) {
+          for (let k = 0; k < 3; k++) {
+            const ox = p.x + (Math.random() - 0.5) * 200;
+            const oy = p.y + (Math.random() - 0.5) * 200;
+            e.pendingAoes.push({ x: ox, y: oy, r: 88, timer: 1.0, dmg: 22, knockback: 140, color: '#ef4444' });
+            state.effects.push({ type: 'boss_aoe', x: ox, y: oy, r: 88, color: '#ef4444', life: 1.0, maxLife: 1.0 });
+          }
+          e.bossTimer = 2.0;
+        } else {
+          const count = e.onogoroPhase >= 4 ? 12 : 8;
+          for (let i = 0; i < count; i++) {
+            const a = angToP + (Math.PI * 2 / count) * i;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250,
+              angle: a, r: 9, dmg: 18, color: '#f59e0b', life: 3.0
+            });
+          }
+          e.bossTimer = 1.8;
+        }
+      }
+      return;
+    }
   }
 
   function updateWeapons(state, dt) {
@@ -1599,8 +1798,203 @@ window.JomonEntities = (() => {
     }
   }
 
+  function spawnOnogoroBoss(state) {
+    const arena = state.onogoroArena || {
+      x: (ONOGORO_DEF ? ONOGORO_DEF.nx : 0.459) * WORLD_SIZE,
+      y: (ONOGORO_DEF ? ONOGORO_DEF.ny : 0.5768) * WORLD_SIZE,
+      r: (ONOGORO_DEF ? ONOGORO_DEF.arenaRadius : 680)
+    };
+    const hpMult = (state.diffConfig && state.diffConfig.enemyHpMult) || 1.0;
+    const bossHp = Math.round(38000 * hpMult);
+    const boss = {
+      x: arena.x,
+      y: arena.y - 220,
+      hp: bossHp,
+      maxHp: bossHp,
+      spd: 88,
+      r: 58,
+      size: 196,
+      sprite: 'boss_onogoro',
+      name: (ONOGORO_DEF && ONOGORO_DEF.name) || 'オノゴロの巨人',
+      doguId: 'boss_onogoro',
+      xpVal: 0,
+      shellChance: 0,
+      kbResist: 0.03,
+      kbX: 0,
+      kbY: 0,
+      hitStun: 0,
+      aiSeed: 0,
+      isBoss: true,
+      isOnogoroBoss: true,
+      isElite: false,
+      facingLeft: false,
+      flashTimer: 0,
+      bossTimer: 1.8,
+      bossFirstAction: true,
+      orbitDir: 1,
+      onogoroPhase: 0,
+      summonCooldown: 5.5,
+      trainCooldown: 6.2,
+      pendingAoes: []
+    };
+    state.enemies.push(boss);
+    state.activeBoss = boss;
+    return boss;
+  }
+
+  function updateFutureEntities(state, dt, damagePlayer) {
+    const p = state.player;
+    // 未来召喚の個別行動（平安美人の霊弾・鎧武者の騎馬突撃・新選組の踏み込み）
+    for (let i = 0; i < state.enemies.length; i++) {
+      const e = state.enemies[i];
+      if (!e.isFutureSummon) continue;
+      const dx = p.x - e.x, dy = p.y - e.y;
+      const ang = Math.atan2(dy, dx);
+      if (e.futureKind === 'heian') {
+        e.shootTimer = (e.shootTimer ?? 1.8) - dt;
+        if (e.shootTimer <= 0) {
+          for (let k = -1; k <= 1; k++) {
+            const a = ang + k * 0.25;
+            state.enemyProjectiles.push({
+              x: e.x, y: e.y, vx: Math.cos(a) * 210, vy: Math.sin(a) * 210,
+              angle: a, r: 7, dmg: 14, color: '#e879f9', life: 2.8
+            });
+          }
+          e.shootTimer = 2.6;
+        }
+      } else if (e.futureKind === 'samurai') {
+        if (e.chargeDur > 0) {
+          e.chargeDur -= dt;
+          e.x += e.chargeVx * dt;
+          e.y += e.chargeVy * dt;
+        } else {
+          e.chargeTimer = (e.chargeTimer ?? 2.2) - dt;
+          if (e.chargeTimer <= 0) {
+            e.chargeVx = Math.cos(ang) * 320;
+            e.chargeVy = Math.sin(ang) * 320;
+            e.chargeDur = 0.7;
+            e.chargeTimer = 2.8;
+            e.facingLeft = e.chargeVx < 0;
+            state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 44, color: '#f59e0b', life: 0.35, maxLife: 0.35 });
+          }
+        }
+      } else if (e.futureKind === 'shinsengumi') {
+        e.dashTimer = (e.dashTimer ?? 1.6) - dt;
+        if (e.dashTimer <= 0) {
+          e.kbX += Math.cos(ang) * 360;
+          e.kbY += Math.sin(ang) * 360;
+          e.dashTimer = 2.1;
+          state.effects.push({ type: 'slash', x: e.x + Math.cos(ang) * 22, y: e.y + Math.sin(ang) * 22, ang, life: 0.22, maxLife: 0.22, color: '#38bdf8' });
+        }
+      }
+    }
+
+    // 新幹線（超高速横断ギミック）
+    if (state.shinkansenRuns && state.shinkansenRuns.length > 0) {
+      for (let i = state.shinkansenRuns.length - 1; i >= 0; i--) {
+        const tr = state.shinkansenRuns[i];
+        if (tr.warnTimer > 0) {
+          tr.warnTimer -= dt;
+          if (tr.warnTimer <= 0) {
+            state.shake = Math.max(state.shake, 7);
+          }
+        } else {
+          tr.x += tr.dir * tr.spd * dt;
+          if (!tr.hitPlayer && Math.abs(p.y - tr.y) < 42 && Math.abs(p.x - tr.x) < 120) {
+            tr.hitPlayer = true;
+            damagePlayer(tr.dmg, 0, 0);
+            p.x += tr.dir * 40;
+          }
+          if ((tr.dir > 0 && tr.x > tr.endX + 260) || (tr.dir < 0 && tr.x < tr.startX - 260)) {
+            state.shinkansenRuns.splice(i, 1);
+          }
+        }
+      }
+    }
+  }
+
+  function updatePartnerHero(state, dt) {
+    const ph = state.partnerHero;
+    if (!ph) return;
+    const p = state.player;
+    ph.orbitPhase = (ph.orbitPhase || 0) + dt * 1.1;
+    const targetX = p.x + Math.cos(ph.orbitPhase + Math.PI * 0.75) * 68;
+    const targetY = p.y + Math.sin(ph.orbitPhase + Math.PI * 0.75) * 52;
+    const dx = targetX - ph.x, dy = targetY - ph.y;
+    ph.x += dx * Math.min(1, dt * 6.5);
+    ph.y += dy * Math.min(1, dt * 6.5);
+    ph.facingLeft = Math.abs(dx) > 2 ? dx < 0 : p.facingLeft;
+    ph.walkPhase = (ph.walkPhase || 0) + dt * 9;
+
+    const target = getNearestEnemy(state);
+    const dmgScale = p.atkMult || 1.0;
+
+    if (ph.isBoy) {
+      // 相棒ナギ：初期装備（石槍 Lv.MAX ＋ 丸木弓 Lv.MAX）で自動援護！
+      ph.spearCd -= dt;
+      if (ph.spearCd <= 0 && target) {
+        const baseAng = Math.atan2(target.y - ph.y, target.x - ph.x);
+        for (let k = -1; k <= 1; k++) {
+          const a = baseAng + k * 0.16;
+          state.projectiles.push({
+            kind: 'spear', x: ph.x, y: ph.y,
+            vx: Math.cos(a) * 540, vy: Math.sin(a) * 540,
+            r: 14, dmg: Math.round(54 * dmgScale), pierce: 4, knockback: 130, life: 1.35
+          });
+        }
+        ph.spearCd = 0.85;
+      }
+      ph.bowCd -= dt;
+      if (ph.bowCd <= 0 && target) {
+        const baseAng = Math.atan2(target.y - ph.y, target.x - ph.x);
+        for (let k = -1; k <= 1; k++) {
+          const a = baseAng + k * 0.22;
+          state.projectiles.push({
+            kind: 'arrow', x: ph.x, y: ph.y,
+            vx: Math.cos(a) * 620, vy: Math.sin(a) * 620,
+            r: 11, dmg: Math.round(46 * dmgScale), pierce: 2, knockback: 90, life: 1.25
+          });
+        }
+        ph.bowCd = 1.05;
+      }
+    } else {
+      // 相棒ナミ：初期装備（石礫 Lv.MAX ＋ 縄文土器 Lv.MAX）で自動援護！
+      ph.slingCd -= dt;
+      if (ph.slingCd <= 0 && target) {
+        const baseAng = Math.atan2(target.y - ph.y, target.x - ph.x);
+        for (let k = 0; k < 4; k++) {
+          const a = baseAng + (k - 1.5) * 0.14;
+          state.projectiles.push({
+            kind: 'stone', x: ph.x, y: ph.y,
+            vx: Math.cos(a) * 490, vy: Math.sin(a) * 490,
+            r: 12, dmg: Math.round(42 * dmgScale), pierce: 3, knockback: 110, life: 1.3
+          });
+        }
+        ph.slingCd = 0.8;
+      }
+      // 縄文土器 Lv.MAX（周囲に3個の回転土器オーブ）
+      ph.dokiAngle = (ph.dokiAngle || 0) + dt * 3.8;
+      ph.dokiHitCd = Math.max(0, (ph.dokiHitCd || 0) - dt);
+      if (ph.dokiHitCd <= 0) {
+        const orbR = 76;
+        for (let o = 0; o < 3; o++) {
+          const oa = ph.dokiAngle + (Math.PI * 2 / 3) * o;
+          const ox = ph.x + Math.cos(oa) * orbR;
+          const oy = ph.y + Math.sin(oa) * orbR;
+          for (let i = state.enemies.length - 1; i >= 0; i--) {
+            const e = state.enemies[i];
+            if (Math.hypot(e.x - ox, e.y - oy) < 26 + e.r) {
+              damageEnemy(state, e, Math.round(38 * dmgScale), false, Math.cos(oa) * 90, Math.sin(oa) * 90);
+            }
+          }
+        }
+        ph.dokiHitCd = 0.28;
+      }
+    }
+  }
+
   return {
-    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, spawnRegionBoss, damageEnemy,
-    updateBossBehavior, updateWeapons, updateJomonDogs, updateEquippedDogu
+    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, spawnRegionBoss, spawnOnogoroBoss, damageEnemy,
+    updateBossBehavior, updateFutureEntities, updatePartnerHero, updateWeapons, updateJomonDogs, updateEquippedDogu
   };
 })();

@@ -3,7 +3,7 @@
 // =========================================================================
 (() => {
   const {
-    WORLD_SIZE, MURAS, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ENDING_DEFS, FRONTIER_ZONES, CHARMS, UPGRADE_POOL, EVOLUTIONS,
+    WORLD_SIZE, MURAS, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ONOGORO_DEF, ENDING_DEFS, FRONTIER_ZONES, CHARMS, UPGRADE_POOL, EVOLUTIONS,
     saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig, isEquipUnlocked, isRegionConquered
   } = window.JomonData;
 
@@ -28,8 +28,8 @@
 
   const UI = window.JomonUI;
   const {
-    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, spawnRegionBoss, damageEnemy,
-    updateBossBehavior, updateWeapons, updateJomonDogs, updateEquippedDogu
+    getNearestEnemy, spawnPickup, spawnEnemy, spawnSpiritBoss, spawnRegionBoss, spawnOnogoroBoss, damageEnemy,
+    updateBossBehavior, updateFutureEntities, updatePartnerHero, updateWeapons, updateJomonDogs, updateEquippedDogu
   } = window.JomonEntities;
 
   const World = window.JomonWorld;
@@ -389,6 +389,32 @@
       minimapEl.onclick = () => openBigMapModal();
     }
 
+    if (diffConfig && diffConfig.isOnogoroTest) {
+      const tp = state.player;
+      tp.maxHp = 320;
+      tp.hp = 320;
+      tp.atkMult = 1.65;
+      tp.weapons.spear = 5;
+      tp.weapons.bow = 5;
+      tp.weapons.doki = 5;
+      tp.weapons.lava = 5;
+      tp.weapons.trunk = 5;
+      tp.weapons.armor = 5;
+      tp.weapons.boots = 5;
+      tp.weapons.jade_barrier = 5;
+      tp.weapons.daita_armlet = 5;
+      tp.jadeBarrierReady = true;
+      tp.jadeBarrierCd = 0;
+      state.akahoyaCleared = true;
+      state.plagueKingCleared = true;
+      state.elapsed = 1000;
+      lastTime = performance.now();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+      endGame(true, 'end_true_jomon');
+      return;
+    }
+
     UI.showMajorCutin('ERA SHIFT', '縄文草創期', '氷河期の終わり・列島を巡る1万年の旅が始まる', false, 3200);
     const diffPrefix = diffConfig.id > 0 ? `【${diffConfig.name}】` : '';
     UI.showBanner(`${diffPrefix}${startMura.name} から旅が始まった！${UI.getGameSpeed() === 2 ? '（速度×2）' : ''}`, 3500);
@@ -611,7 +637,7 @@
       }
     }
 
-    if (state.elapsed >= 1000) { state.elapsed = 1000; endGame(true); return; }
+    if (!state.isOnogoroBattle && state.elapsed >= 1000) { state.elapsed = 1000; endGame(true); return; }
 
     if ((p.weapons.jade_barrier || 0) > 0 && !p.jadeBarrierReady) {
       p.jadeBarrierCd -= dt;
@@ -794,7 +820,17 @@
       p.y = Math.max(400, Math.min(WORLD_SIZE - 400, p.y + (vy / vLen) * p.spd * terrainMult * dt));
     } else { p.walkTimer = 0; }
 
-    if (!isTourMode && Array.isArray(FRONTIER_ZONES)) {
+    if (state.isOnogoroBattle && state.onogoroArena) {
+      const ar = state.onogoroArena;
+      const adx = p.x - ar.x, ady = p.y - ar.y;
+      const ad = Math.hypot(adx, ady);
+      if (ad > ar.r - 24) {
+        p.x = ar.x + (adx / ad) * (ar.r - 24);
+        p.y = ar.y + (ady / ad) * (ar.r - 24);
+      }
+    }
+
+    if (!state.isOnogoroBattle && !isTourMode && Array.isArray(FRONTIER_ZONES)) {
       for (const key of Object.keys(state.frontierDeclinedCooldown)) {
         if (state.frontierDeclinedCooldown[key] > 0) {
           state.frontierDeclinedCooldown[key] = Math.max(0, state.frontierDeclinedCooldown[key] - dt);
@@ -816,12 +852,12 @@
       }
     }
 
-    if (!isTourMode && state.bossIndex < DOGU_DEFS.length && !state.activeBoss) {
+    if (!state.isOnogoroBattle && !isTourMode && state.bossIndex < DOGU_DEFS.length && !state.activeBoss) {
       const bDef = DOGU_DEFS[state.bossIndex];
       if (sec >= bDef.spawnAt) spawnSpiritBoss(state, bDef);
     }
 
-    if (!isTourMode && !state.activeBoss && Array.isArray(REGION_BOSS_DEFS)) {
+    if (!state.isOnogoroBattle && !isTourMode && !state.activeBoss && Array.isArray(REGION_BOSS_DEFS)) {
       for (const rDef of REGION_BOSS_DEFS) {
         if (state.spawnedRegionBosses.has(rDef.id)) continue;
         if (sec < rDef.appearSec || sec >= rDef.endSec) continue;
@@ -835,7 +871,7 @@
     }
 
     state.spawnTimer -= dt;
-    if (!isTourMode && state.spawnTimer <= 0) {
+    if (!state.isOnogoroBattle && !isTourMode && state.spawnTimer <= 0) {
       const diff = 1.15 + sec / 155;
       let interval = 1.35, batchCount = 1, maxCap = 16;
       if (sec >= 840) {
@@ -920,6 +956,10 @@
     updateWeapons(state, dt);
     updateJomonDogs(state, dt);
     updateEquippedDogu(state, dt);
+    if (state.isOnogoroBattle) {
+      updatePartnerHero(state, dt);
+      updateFutureEntities(state, dt, damagePlayer);
+    }
 
     if (state.effects.length > 96) {
       state.effects.splice(0, state.effects.length - 96);
@@ -1991,6 +2031,149 @@
     return ENDING_DEFS.find(e => e.id === 'end_normal');
   }
 
+  let pendingOnogoroSnapshot = null;
+
+  function showOnogoroDialog(mode, onDone) {
+    const dlg = document.getElementById('onogoroDialogScreen');
+    const kicker = document.getElementById('onogoroDialogKicker');
+    const title = document.getElementById('onogoroDialogTitle');
+    const text = document.getElementById('onogoroDialogText');
+    const btn = document.getElementById('onogoroDialogBtn');
+    if (!dlg || !text || !btn) {
+      if (onDone) onDone();
+      return;
+    }
+    if (state) state.paused = true;
+    UI.clearMoveKeys();
+    resetPointerStick();
+    const lines = mode === 'defeat'
+      ? (ONOGORO_DEF ? ONOGORO_DEF.defeatLines : ['縄文ガ好キ…ソノ気持チガ…未来ヲ消シタノダ…'])
+      : (ONOGORO_DEF ? ONOGORO_DEF.introLines : ['イザナギ、イザナミヨ…未来ノ怨ミヲ知レ！']);
+    if (kicker) kicker.textContent = mode === 'defeat' ? 'ONOGORO TITAN — FALLEN' : 'ONOGORO TITAN — AWAJI ISLAND';
+    if (title) title.textContent = mode === 'defeat' ? 'オノゴロの巨人 崩壊' : '国生みの地・淡路島 ― オノゴロの巨人';
+    text.textContent = lines.join('\n\n');
+    btn.textContent = mode === 'defeat' ? '縄文の未来へ' : '決戦へ！';
+    btn.onclick = () => {
+      dlg.classList.add('hidden');
+      UI.clearKbChoices();
+      if (onDone) onDone();
+    };
+    dlg.classList.remove('hidden');
+    UI.registerKbChoices([btn]);
+  }
+
+  function launchOnogoroBattleFromSnapshot() {
+    if (!pendingOnogoroSnapshot) return;
+    window.JomonOnogoroTwistHook = null;
+    document.getElementById('resultScreen').classList.add('hidden');
+    document.getElementById('titleScreen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+
+    const snap = pendingOnogoroSnapshot;
+    const arena = {
+      x: (ONOGORO_DEF ? ONOGORO_DEF.nx : 0.4590) * WORLD_SIZE,
+      y: (ONOGORO_DEF ? ONOGORO_DEF.ny : 0.5768) * WORLD_SIZE,
+      r: (ONOGORO_DEF ? ONOGORO_DEF.arenaRadius : 680)
+    };
+
+    const pClone = JSON.parse(JSON.stringify(snap.player));
+    pClone.x = arena.x - 46;
+    pClone.y = arena.y + 155;
+    pClone.hp = pClone.maxHp;
+    pClone.invuln = 1.2;
+    pClone.poisonTimer = 0;
+    pClone.poisonDps = 0;
+    pClone.canoeBuff = 0;
+    pClone.jadeBarrierReady = (pClone.weapons.jade_barrier || 0) > 0;
+    pClone.jadeBarrierCd = 0;
+
+    state = {
+      paused: true,
+      isOnogoroBattle: true,
+      onogoroArena: arena,
+      onogoroDefeatedThisRun: false,
+      doguMenuShownOnce: true,
+      pendingDoguMenuTimer: 0,
+      diffConfig: snap.diffConfig,
+      elapsed: snap.elapsed || 1000,
+      eraIdx: 5,
+      spawnTimer: 99,
+      miniRushTimer: 9999,
+      bossIndex: DOGU_DEFS.length,
+      activeBoss: null,
+      spawnedRegionBosses: new Set(),
+      defeatedRegionBosses: new Set(),
+      akahoyaCleared: true,
+      plagueKingCleared: true,
+      visitedMurasThisRun: new Set(snap.visitedMuras || []),
+      visitedLandmarksThisRun: new Set(snap.visitedLandmarks || []),
+      lastVisitMilestone: 999,
+      frontierWarned: new Set(),
+      frontierDeclinedCooldown: {},
+      newMurasThisRun: snap.newMurasThisRun || 0,
+      shake: 12,
+      bannerTimer: 0,
+      weatherParticles: Array.from({ length: 34 }, () => ({
+        x: Math.random() * W, y: Math.random() * H,
+        spdY: 25 + Math.random() * 45, drift: (Math.random() - 0.5) * 35, size: 2 + Math.random() * 2.5
+      })),
+      player: pClone,
+      partnerHero: {
+        isBoy: !pClone.isBoy,
+        x: arena.x + 46,
+        y: arena.y + 155,
+        facingLeft: false,
+        walkPhase: 0,
+        orbitPhase: 0,
+        spearCd: 0.4,
+        bowCd: 0.7,
+        slingCd: 0.4,
+        dokiAngle: 0,
+        dokiHitCd: 0
+      },
+      enemies: [],
+      projectiles: [],
+      enemyProjectiles: [],
+      shinkansenRuns: [],
+      lavaZones: [],
+      pickups: [],
+      effects: [],
+      jomonDogs: [],
+      muraCooldowns: {},
+      onOnogoroDefeated: () => {
+        showOnogoroDialog('defeat', () => {
+          endGame(true, 'end_true_jomon');
+        });
+      }
+    };
+
+    // 縄文犬を所持していれば再展開
+    const dogLv = pClone.weapons.dog || 0;
+    for (let i = 0; i < dogLv; i++) {
+      state.jomonDogs.push({
+        x: pClone.x + (i - 1) * 34, y: pClone.y + 28,
+        facingLeft: false, walkPhase: i * 1.4, biteCd: 0
+      });
+    }
+
+    spawnOnogoroBoss(state);
+    isUserPaused = false;
+    syncPauseBtnIcon();
+    Audio.setMode('crisis');
+    Audio.startBgm();
+
+    lastTime = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+
+    showOnogoroDialog('intro', () => {
+      if (!state) return;
+      state.paused = false;
+      lastTime = performance.now();
+      UI.showMajorCutin('FINAL BATTLE', 'オノゴロの巨人', 'ナギとナミ、二人で縄文の未来を守り抜け！', false, 3600);
+    });
+  }
+
   function endGame(cleared, forcedEndingId = null) {
     Audio.stopBgm();
     if (cleared) Audio.seEndingClear();
@@ -1999,11 +2182,12 @@
 
     const p = state.player;
     const isTourMode = !!(state.diffConfig && state.diffConfig.isTourMode);
+    const wasOnogoroBattle = !!state.isOnogoroBattle;
     const sec = Math.floor(state.elapsed);
     const bc = Math.max(1000, Math.round(11000 - sec * 10));
     const endingDef = cleared ? resolveEndingDef(forcedEndingId) : null;
     let gotFirstDefeatBonus = false;
-    if (!isTourMode) {
+    if (!isTourMode && !wasOnogoroBattle) {
       saveData.shells += p.shells; saveData.totalDeposited += p.shells;
       if (!cleared && !saveData.firstDefeatBonusGiven) {
         saveData.firstDefeatBonusGiven = true;
@@ -2020,6 +2204,20 @@
       save();
     }
 
+    const shouldTriggerOnogoroTwist = cleared && !wasOnogoroBattle && endingDef && endingDef.id === 'end_true_jomon';
+    if (shouldTriggerOnogoroTwist) {
+      pendingOnogoroSnapshot = {
+        player: JSON.parse(JSON.stringify(p)),
+        diffConfig: state.diffConfig,
+        elapsed: state.elapsed,
+        newMurasThisRun: state.newMurasThisRun,
+        visitedMuras: state.visitedMurasThisRun ? Array.from(state.visitedMurasThisRun) : [],
+        visitedLandmarks: state.visitedLandmarksThisRun ? Array.from(state.visitedLandmarksThisRun) : []
+      };
+    } else if (cleared && wasOnogoroBattle) {
+      pendingOnogoroSnapshot = null;
+    }
+
     const newMuraCnt = state.newMurasThisRun;
     state = null;
     document.getElementById('hud').classList.add('hidden');
@@ -2028,13 +2226,55 @@
     document.getElementById('eventBanner').classList.add('hidden');
     document.getElementById('resultScreen').classList.remove('hidden');
 
+    const backBtn = document.getElementById('backTitleBtn');
+    const retryOnoBtn = document.getElementById('retryOnogoroBtn');
+    window.JomonOnogoroTwistHook = null;
+    if (backBtn) {
+      backBtn.textContent = 'タイトルへ戻る';
+      backBtn.style.background = '';
+      backBtn.style.border = '';
+      backBtn.style.letterSpacing = '';
+    }
+    if (retryOnoBtn) {
+      retryOnoBtn.classList.add('hidden');
+      retryOnoBtn.onclick = null;
+    }
+
     const endCanvas = document.getElementById('endingVisualCanvas');
     if (cleared && endingDef) {
       endCanvas.classList.remove('hidden');
       renderStoryIllustration('endingVisualCanvas', endingDef.sprite || 'ending');
-      document.getElementById('resultBadge').textContent = endingDef.badge;
-      document.getElementById('resultTitle').textContent = endingDef.title;
-      document.getElementById('resultStory').textContent = endingDef.story;
+      document.getElementById('resultBadge').textContent = (wasOnogoroBattle && endingDef.id === 'end_true_jomon')
+        ? `${endingDef.badge} 🏆 オノゴロ討伐済`
+        : endingDef.badge;
+      document.getElementById('resultTitle').textContent = (wasOnogoroBattle && endingDef.id === 'end_true_jomon')
+        ? '真・縄文サバイバー ― オノゴロを超えた一万年'
+        : endingDef.title;
+      document.getElementById('resultStory').textContent = (wasOnogoroBattle && endingDef.id === 'end_true_jomon')
+        ? endingDef.story + '\n\n──国生みの地・淡路島にて、否定された未来の怨念「オノゴロの巨人」をも退けたナギとナミ。二人が守り抜いた縄目の時代は、永遠の輝きを放ち続ける。'
+        : endingDef.story;
+      if (shouldTriggerOnogoroTwist && backBtn) {
+        backBtn.textContent = '許サン…！';
+        backBtn.style.background = 'linear-gradient(135deg, #7f1d1d, #dc2626)';
+        backBtn.style.border = '1px solid #fca5a5';
+        backBtn.style.letterSpacing = '0.16em';
+        window.JomonOnogoroTwistHook = () => {
+          launchOnogoroBattleFromSnapshot();
+          return true;
+        };
+      }
+    } else if (!cleared && wasOnogoroBattle) {
+      endCanvas.classList.add('hidden');
+      document.getElementById('resultBadge').textContent = '淡路島・オノゴロ決戦';
+      document.getElementById('resultTitle').textContent = '未来の怨念に押し流された…';
+      document.getElementById('resultStory').textContent =
+        'オノゴロの巨人と否定された未来の軍勢の前に力尽きた…\n' +
+        'だが、真・縄文サバイバー到達の記録と獲得した貝殻はすでに刻まれている！\n' +
+        '今の装備のまま、何度でも淡路島決戦に再挑戦できる。';
+      if (retryOnoBtn && pendingOnogoroSnapshot) {
+        retryOnoBtn.classList.remove('hidden');
+        retryOnoBtn.onclick = () => launchOnogoroBattleFromSnapshot();
+      }
     } else if (isTourMode) {
       endCanvas.classList.add('hidden');
       document.getElementById('resultBadge').textContent = '観光モード';

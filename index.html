@@ -809,18 +809,31 @@
       <div class="result-cell">獲得貝殻<b id="resShells">0</b>枚</div>
       <div class="result-cell">今回新発見ムラ<b id="resNewMura">0</b>ヶ所（累計<span id="resTotalMura">1</span>）</div>
     </div>
+    <button type="button" class="btn-primary hidden" id="retryOnogoroBtn" style="background:linear-gradient(135deg,#dc2626,#991b1b);border:1px solid #fca5a5;margin-bottom:8px;">オノゴロ戦に再挑戦する</button>
     <button type="button" class="btn-primary" id="backTitleBtn">タイトルへ戻る</button>
   </div>
 </div>
 
-<script src="jomon_dem.js?v=20261202d"></script>
-<script src="data.js?v=20261202d"></script>
-<script src="audio.js?v=20261202d"></script>
-<script src="assets.js?v=20261202d"></script>
-<script src="ui.js?v=20261202d"></script>
-<script src="entities.js?v=20261202d"></script>
-<script src="world.js?v=20261202d"></script>
-<script src="render.js?v=20261202d"></script>
-<script src="game.js?v=20261202d"></script>
+<div id="onogoroDialogScreen" class="overlay hidden" style="z-index:90;">
+  <div class="modal-card" style="text-align:center;border:2px solid rgba(239,68,68,0.8);background:rgba(15,8,8,0.95);box-shadow:0 0 40px rgba(220,38,38,0.45);">
+    <div id="onogoroDialogKicker" style="font-size:11px;color:#f87171;letter-spacing:0.2em;font-family:sans-serif;font-weight:bold;">ONOGORO TITAN — AWAJI ISLAND</div>
+    <h2 id="onogoroDialogTitle" style="margin:4px 0 10px;color:#fca5a5;text-shadow:0 0 12px rgba(239,68,68,0.7);">オノゴロの巨人</h2>
+    <div style="display:flex;justify-content:center;margin-bottom:10px;">
+      <img id="onogoroDialogImg" src="assets/boss_onogoro.png" alt="オノゴロの巨人" style="width:140px;height:140px;object-fit:contain;filter:drop-shadow(0 0 16px rgba(239,68,68,0.65));">
+    </div>
+    <p id="onogoroDialogText" style="font-size:14.5px;line-height:1.9;color:#fef2f2;white-space:pre-line;text-align:left;background:rgba(30,10,10,0.85);border:1px solid rgba(248,113,113,0.45);padding:14px 16px;border-radius:10px;font-weight:bold;letter-spacing:0.04em;"></p>
+    <button type="button" class="btn-primary" id="onogoroDialogBtn" style="margin-top:12px;background:linear-gradient(135deg,#dc2626,#b91c1c);border:1px solid #fca5a5;">決戦へ！</button>
+  </div>
+</div>
+
+<script src="jomon_dem.js?v=20261202e"></script>
+<script src="data.js?v=20261202e"></script>
+<script src="audio.js?v=20261202e"></script>
+<script src="assets.js?v=20261202e"></script>
+<script src="ui.js?v=20261202e"></script>
+<script src="entities.js?v=20261202e"></script>
+<script src="world.js?v=20261202e"></script>
+<script src="render.js?v=20261202e"></script>
+<script src="game.js?v=20261202e"></script>
 </body>
 </html>
