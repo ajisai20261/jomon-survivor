@@ -3,7 +3,7 @@
 // =========================================================================
 (() => {
   const {
-    WORLD_SIZE, MURAS, DOGU_DEFS, REGION_BOSS_DEFS, ENDING_DEFS, FRONTIER_ZONES, CHARMS, UPGRADE_POOL, EVOLUTIONS,
+    WORLD_SIZE, MURAS, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ENDING_DEFS, FRONTIER_ZONES, CHARMS, UPGRADE_POOL, EVOLUTIONS,
     saveData, save, getElevation, getSeaLevel, isMuraActive, getEquipmentMaxLevel, getActiveDifficultyConfig, isEquipUnlocked, isRegionConquered
   } = window.JomonData;
 
@@ -227,7 +227,7 @@
       const div = document.createElement('div');
       div.className = 'choice-item';
       if (isCurrent) div.style.borderColor = '#38bdf8';
-      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:${isCurrent ? '#7dd3fc' : '#fde68a'};">${d.name} Lv.${lv} ${isCurrent ? '（装備中）' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${d.desc}</div>`;
+      div.innerHTML = `<div style="font-size:15px;font-weight:bold;color:${isCurrent ? '#7dd3fc' : '#fde68a'};">${d.name} Lv.${lv}${lv >= MAX_DOGU_LV ? ' (MAX)' : ''} ${isCurrent ? '（装備中）' : ''}</div><div style="font-size:12px;color:#e7e5e4;margin-top:3px;font-family:sans-serif;">${d.desc}</div>`;
       div.onclick = () => {
         saveData.equippedDogu = d.id;
         save();

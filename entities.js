@@ -2,7 +2,7 @@
 // entities.js : エネミー・精霊ボス・武器・縄文犬・守護土偶ロジック
 // =========================================================================
 window.JomonEntities = (() => {
-  const { WORLD_SIZE, DOGU_DEFS, REGION_BOSS_DEFS, saveData, save, getElevation, getSeaLevel } = window.JomonData;
+  const { WORLD_SIZE, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, saveData, save, getElevation, getSeaLevel } = window.JomonData;
   const Audio = window.JomonAudio;
   const UI = window.JomonUI;
 
@@ -468,23 +468,29 @@ window.JomonEntities = (() => {
         state.bossIndex++;
         const dDef = DOGU_DEFS.find(d => d.id === e.doguId);
         if (dDef) {
-          const prevLv = saveData.doguLevels[dDef.id] || 0;
-          const nextLv = prevLv + 1;
+          const maxLv = MAX_DOGU_LV || 5;
+          const prevLv = Math.min(maxLv, saveData.doguLevels[dDef.id] || 0);
+          const nextLv = Math.min(maxLv, prevLv + 1);
+          const isAlreadyMax = prevLv >= maxLv;
           saveData.doguLevels[dDef.id] = nextLv;
           if (!saveData.equippedDogu) saveData.equippedDogu = dDef.id;
           save();
           const curEq = DOGU_DEFS.find(d => d.id === saveData.equippedDogu) || dDef;
-          p.dogu = { ...curEq, lv: saveData.doguLevels[curEq.id] || 1, timer: 0.5 };
+          p.dogu = { ...curEq, lv: Math.min(maxLv, saveData.doguLevels[curEq.id] || 1), timer: 0.5 };
           UI.showMajorCutin(
-            prevLv === 0 ? 'DOGU UNLOCKED' : 'DOGU AWAKENED',
-            `${dDef.name} Lv.${nextLv}`,
-            prevLv === 0 ? '新たな守護土偶の加護を授かった！' : '守護土偶の祈りがさらに強まった！',
+            prevLv === 0 ? 'DOGU UNLOCKED' : (isAlreadyMax ? 'DOGU MASTERED' : 'DOGU AWAKENED'),
+            `${dDef.name} Lv.${nextLv}${nextLv >= maxLv ? ' (MAX)' : ''}`,
+            prevLv === 0
+              ? '新たな守護土偶の加護を授かった！'
+              : (isAlreadyMax ? '守護土偶の加護はすでに最大レベルに達している！' : '守護土偶の祈りがさらに強まった！'),
             false, 3600
           );
           UI.showBanner(
             prevLv === 0
               ? `【守護土偶解放】${dDef.name} Lv.${nextLv} を獲得！`
-              : `【守護土偶強化】${dDef.name} が Lv.${nextLv} に成長！`,
+              : (isAlreadyMax
+                ? `【守護土偶】${dDef.name} はすでに最大 Lv.${nextLv} (MAX)！`
+                : `【守護土偶強化】${dDef.name} が Lv.${nextLv}${nextLv >= maxLv ? ' (MAX)' : ''} に成長！`),
             4500
           );
 

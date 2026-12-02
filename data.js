@@ -344,7 +344,11 @@ window.JomonData = (() => {
   if (!Array.isArray(saveData.defeatedRegionBosses)) saveData.defeatedRegionBosses = [];
   if (!Array.isArray(saveData.discoveredLandmarks)) saveData.discoveredLandmarks = [];
   if (!Array.isArray(saveData.unlockedEndings)) saveData.unlockedEndings = [];
+  const MAX_DOGU_LV = 5;
   if (!saveData.doguLevels) saveData.doguLevels = {};
+  Object.keys(saveData.doguLevels).forEach(k => {
+    if (saveData.doguLevels[k] > MAX_DOGU_LV) saveData.doguLevels[k] = MAX_DOGU_LV;
+  });
   if (!saveData.upgrades) saveData.upgrades = { atk: 0, hp: 0, spd: 0, mag: 0 };
   if (typeof saveData.rerollLv !== 'number') saveData.rerollLv = 0;
   if (typeof saveData.banishLv !== 'number') saveData.banishLv = 0;
@@ -839,6 +843,7 @@ window.JomonData = (() => {
     MURAS,
     NATURAL_LANDMARKS,
     DOGU_DEFS,
+    MAX_DOGU_LV,
     REGION_BOSS_DEFS,
     ENDING_DEFS,
     FRONTIER_ZONES,

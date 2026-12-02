@@ -3,7 +3,7 @@
 // =========================================================================
 window.JomonUI = (() => {
   const {
-    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, REGION_BOSS_DEFS, ENDING_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
+    WORLD_SIZE, MURAS, NATURAL_LANDMARKS, DOGU_DEFS, MAX_DOGU_LV, REGION_BOSS_DEFS, ENDING_DEFS, CHARMS, UPGRADE_POOL, EVOLUTIONS, REGION_LORE, REGION_BONUSES,
     DIFFICULTY_TIERS,
     getMuraGroupRegion, isRegionConquered, getEquipmentMaxLevel, getKaizukaInfo, getActiveDifficultyConfig,
     saveData, save, resetAllSaveData, getElevation, getSeaLevel, getMuraState
@@ -245,7 +245,7 @@ window.JomonUI = (() => {
       const lv = saveData.doguLevels[d.id] || 1;
       const opt = document.createElement('option');
       opt.value = d.id;
-      opt.textContent = `${d.name} Lv.${lv}`;
+      opt.textContent = `${d.name} Lv.${lv}${lv >= MAX_DOGU_LV ? ' (MAX)' : ''}`;
       sel.appendChild(opt);
     });
 
@@ -295,8 +295,6 @@ window.JomonUI = (() => {
   }
 
   function renderTitle() {
-    document.getElementById('titleMuraCnt').textContent = saveData.discoveredMuras.length;
-    document.getElementById('titleTotalMura').textContent = MURAS.length;
     refreshSpawnMuraSelect();
     refreshTitleDoguSelect();
     refreshTitleDifficultySelect();
@@ -507,7 +505,7 @@ window.JomonUI = (() => {
         card.style.cssText = 'display:flex;align-items:center;gap:10px;';
         card.innerHTML = defeated
           ? `${imgUrl ? `<img src="${imgUrl}" style="width:48px;height:48px;object-fit:contain;flex-shrink:0;">` : ''}` +
-            `<div><div style="font-size:13px;font-weight:bold;color:#fde68a;">${d.bossName} <span style="font-size:11px;color:#7dd3fc;">(${d.spawnAt}秒〜 / 土偶：${d.name} Lv.${saveData.doguLevels[d.id]})</span></div>` +
+            `<div><div style="font-size:13px;font-weight:bold;color:#fde68a;">${d.bossName} <span style="font-size:11px;color:#7dd3fc;">(${d.spawnAt}秒〜 / 土偶：${d.name} Lv.${saveData.doguLevels[d.id]}${saveData.doguLevels[d.id] >= MAX_DOGU_LV ? ' MAX' : ''})</span></div>` +
             `<div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;line-height:1.45;">${d.desc}</div></div>`
           : `<div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#78716c;flex-shrink:0;">？</div>` +
             `<div><div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(守護精霊ボス / ${d.spawnAt}秒〜)</span></div>` +
