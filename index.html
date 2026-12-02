@@ -311,17 +311,45 @@
     margin: 0 0 10px;
   }
 
-  /* タイトル画面（上部空白を詰めて小型スマホでも切れない設計） */
+  /* タイトル画面（縄文土版風デザイン・プレイ後の背景透けも活かす半透明仕立て） */
   #titleScreen {
-    background: radial-gradient(circle at 50% 25%, rgba(120, 53, 15, 0.42), rgba(12, 10, 9, 0.94));
+    background-color: rgba(18, 11, 7, 0.76);
+    background-image:
+      radial-gradient(circle at 50% 22%, rgba(194, 92, 24, 0.34), rgba(18, 11, 7, 0.68) 72%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23d97706' stroke-opacity='0.11' stroke-width='1.4'%3E%3Cpath d='M0 24 Q24 8 48 24 T96 24 M0 72 Q24 56 48 72 T96 72'/%3E%3Ccircle cx='24' cy='48' r='10'/%3E%3Ccircle cx='24' cy='48' r='5'/%3E%3Ccircle cx='72' cy='48' r='10'/%3E%3Ccircle cx='72' cy='48' r='5'/%3E%3C/g%3E%3C/svg%3E");
   }
   .title-box {
+    position: relative;
     text-align: center; max-width: 520px; width: 100%;
-    padding: 4px 10px 8px;
+    padding: 12px 14px 12px;
+    margin: auto 0;
     max-height: calc(100dvh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
+    border-radius: 18px;
+    border: 2px solid rgba(217, 139, 66, 0.78);
+    background:
+      repeating-linear-gradient(
+        -45deg,
+        rgba(255, 224, 178, 0.025) 0px,
+        rgba(255, 224, 178, 0.025) 2px,
+        transparent 2px,
+        transparent 7px
+      ),
+      linear-gradient(175deg, rgba(66, 42, 26, 0.86) 0%, rgba(38, 24, 16, 0.90) 55%, rgba(24, 16, 12, 0.93) 100%);
+    box-shadow:
+      inset 0 0 0 3px rgba(20, 12, 8, 0.72),
+      inset 0 0 0 4.5px rgba(245, 158, 11, 0.32),
+      inset 0 14px 28px rgba(251, 191, 36, 0.09),
+      0 14px 40px rgba(0, 0, 0, 0.82);
   }
-  .title-sub { font-size: 12px; letter-spacing: 0.06em; color: #fbbf24; margin-bottom: 2px; font-family: sans-serif; font-weight: bold; }
+  .title-sub { font-size: 11.5px; letter-spacing: 0.1em; color: #fcd34d; margin-bottom: 4px; font-family: sans-serif; font-weight: bold; text-shadow: 0 1px 6px rgba(0,0,0,0.8); }
+  .title-logo-img {
+    display: block;
+    width: min(84vw, 370px);
+    height: auto;
+    margin: 0 auto 6px;
+    filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 14px rgba(245, 158, 11, 0.28));
+  }
   .title-main {
     font-size: clamp(26px, 6vw, 40px); font-weight: bold; color: #fef3c7;
     text-shadow: 0 4px 18px rgba(217, 119, 6, 0.65); margin: 0 0 8px; line-height: 1.15;
@@ -604,7 +632,8 @@
 <div id="titleScreen" class="overlay hidden">
   <div class="title-box">
     <div class="title-sub">縄文時代1万年（1000秒）を駆け抜けろ！</div>
-    <h1 class="title-main">縄文サバイバー</h1>
+    <img src="assets/title_logo.png?v=20261202k" alt="縄文サバイバー" class="title-logo-img">
+    <div id="titleOnogoroBadge" class="hidden" style="display:inline-block;margin:2px auto 6px;padding:2px 11px;border-radius:999px;background:linear-gradient(135deg,#dc2626,#f59e0b);color:#fff;font-size:11px;font-weight:bold;letter-spacing:0.08em;box-shadow:0 0 12px rgba(245,158,11,0.55);">🏆 真・縄文サバイバー</div>
 
     <div class="char-select-row">
       <div class="char-card selected" id="charBoyCard">
@@ -770,11 +799,11 @@
       <p style="margin:0 0 8px;"><b>■ ムラ・自然名勝・探索ボーナス：</b><br>
       ・半透明の住居アイコンと <b>〇〇㎞</b> が、今回未訪問の最寄りのムラを案内します（未発見は <b>NEW</b> マーク付き）。<br>
       ・列島各地にある <b>21ヶ所の自然名勝（霊峰・湖・海岸など）</b> を訪れると経験値や回復・貝殻を獲得できます。<br>
-      ・その探索中に訪れた <b>ムラ＋自然名勝が累計7ヶ所ごと</b> に、特別な <b>レベルアップ（縄文の知恵）ボーナス</b> を獲得！<br>
+      ・その探索中に訪れた <b>ムラ＋自然名勝（上部HUDの「訪問：Xヶ所」）が累計7ヶ所ごと</b> に、特別な <b>レベルアップ（縄文の知恵）ボーナス</b> を獲得！<br>
       ・ムラでは滞在回復のほか、<b>交易（進化秘宝100枚・交易品30枚・焼き肉5枚）</b>や<b>祈り</b>が発生。進化秘宝や対応装備と最大Lv武器の組み合わせで <b>★超進化</b> が解放されます。</p>
 
       <p style="margin:0 0 8px;"><b>■ 守護土偶と地域ボス：</b><br>
-      ・140秒以降に出現する <b>精霊ボス</b> を倒すと、対応する <b>守護土偶</b> が解放・強化されます（右上の <b>「土偶」ボタン</b> で切替可能）。<br>
+      ・140秒以降に出現する <b>精霊ボス</b> を倒すと、対応する <b>守護土偶</b> が解放・強化されます（<b>最大Lv.5</b>／右上の <b>「土偶」ボタン</b> で切替可能）。<br>
       ・特定の時代・地域（大マップの <b>★</b> 付近）に潜む <b>地域ボス（全6体）</b> を倒すと、専用の <b>新武器3種・新補助装備3種</b> が永続解禁され、一部の災害を鎮める力も発揮します。</p>
 
       <p style="margin:0 0 8px;"><b>■ 時代と自然の変遷（全1,000秒）＆マルチエンディング：</b><br>
@@ -826,14 +855,14 @@
   </div>
 </div>
 
-<script src="jomon_dem.js?v=20261202h"></script>
-<script src="data.js?v=20261202h"></script>
-<script src="audio.js?v=20261202h"></script>
-<script src="assets.js?v=20261202h"></script>
-<script src="ui.js?v=20261202h"></script>
-<script src="entities.js?v=20261202h"></script>
-<script src="world.js?v=20261202h"></script>
-<script src="render.js?v=20261202h"></script>
-<script src="game.js?v=20261202h"></script>
+<script src="jomon_dem.js?v=20261202k"></script>
+<script src="data.js?v=20261202k"></script>
+<script src="audio.js?v=20261202k"></script>
+<script src="assets.js?v=20261202k"></script>
+<script src="ui.js?v=20261202k"></script>
+<script src="entities.js?v=20261202k"></script>
+<script src="world.js?v=20261202k"></script>
+<script src="render.js?v=20261202k"></script>
+<script src="game.js?v=20261202k"></script>
 </body>
 </html>

@@ -295,6 +295,8 @@ window.JomonUI = (() => {
   }
 
   function renderTitle() {
+    const onoBadge = document.getElementById('titleOnogoroBadge');
+    if (onoBadge) onoBadge.classList.toggle('hidden', !saveData.onogoroDefeated);
     refreshSpawnMuraSelect();
     refreshTitleDoguSelect();
     refreshTitleDifficultySelect();

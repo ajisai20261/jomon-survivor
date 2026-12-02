@@ -33,7 +33,7 @@ window.JomonEntities = (() => {
     BYOREI_TYPE,
     { sprite: 'wolf', hp: 52, spd: 118, r: 15, size: 50, xp: 2, shell: 0.24, kb: 0.78 },
     { sprite: 'boar', hp: 62, spd: 96, r: 17, size: 54, xp: 2, shell: 0.26, kb: 0.68 },
-    { sprite: 'serow', hp: 82, spd: 92, r: 18, size: 58, xp: 3, shell: 0.32, kb: 0.44 },
+    { sprite: 'serow', hp: 82, spd: 92, r: 15, size: 46, xp: 3, shell: 0.32, kb: 0.44 },
     { sprite: 'bear', hp: 115, spd: 76, r: 24, size: 74, xp: 4, shell: 0.40, kb: 0.30 }
   ];
 
@@ -42,7 +42,7 @@ window.JomonEntities = (() => {
   };
 
   const SEROW_TYPE = {
-    sprite: 'serow', hp: 46, spd: 86, r: 17, size: 58, xp: 2, shell: 0.25, kb: 0.45
+    sprite: 'serow', hp: 46, spd: 86, r: 14, size: 44, xp: 2, shell: 0.25, kb: 0.45
   };
 
   const MARINE_ENEMY_TYPES = [
@@ -437,7 +437,7 @@ window.JomonEntities = (() => {
           state.shake = Math.max(state.shake, 22);
           state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 320, color: '#fbbf24', life: 0.9, maxLife: 0.9 });
           state.effects.push({ type: 'ring', x: e.x, y: e.y, r: 220, color: '#ef4444', life: 0.7, maxLife: 0.7 });
-          if (!(state.diffConfig && state.diffConfig.isTourMode)) {
+          if (!(state.diffConfig && (state.diffConfig.isTourMode || state.diffConfig.isOnogoroTest))) {
             saveData.onogoroDefeated = true;
             save();
           }

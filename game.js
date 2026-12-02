@@ -2199,12 +2199,13 @@
 
     const p = state.player;
     const isTourMode = !!(state.diffConfig && state.diffConfig.isTourMode);
+    const isOnogoroTest = !!(state.diffConfig && state.diffConfig.isOnogoroTest);
     const wasOnogoroBattle = !!state.isOnogoroBattle;
     const sec = Math.floor(state.elapsed);
     const bc = Math.max(1000, Math.round(11000 - sec * 10));
     const endingDef = cleared ? resolveEndingDef(forcedEndingId) : null;
     let gotFirstDefeatBonus = false;
-    if (!isTourMode && !wasOnogoroBattle) {
+    if (!isTourMode && !isOnogoroTest && !wasOnogoroBattle) {
       saveData.shells += p.shells; saveData.totalDeposited += p.shells;
       if (!cleared && !saveData.firstDefeatBonusGiven) {
         saveData.firstDefeatBonusGiven = true;
