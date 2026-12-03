@@ -537,7 +537,7 @@ window.JomonUI = (() => {
             `<div style="font-size:11.5px;color:#e7e5e4;margin-top:2px;line-height:1.45;">${rb.lore}</div></div>`
           : `<div style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#78716c;flex-shrink:0;">？</div>` +
             `<div><div style="font-size:12.5px;font-weight:bold;color:#a8a29e;">？？？ <span style="font-size:11px;">(地域ボス / 出現目安: ${rb.appearSec}〜${rb.endSec}秒)</span></div>` +
-            `<div style="font-size:11px;color:#78716c;margin-top:2px;">大マップの ★ 付近で遭遇する隠しボス</div></div>`;
+            `<div style="font-size:11px;color:#78716c;margin-top:2px;">${rb.triggerName ? `${rb.triggerName}（マップの ★）に触れると出現` : 'マップの ★ 付近で遭遇する隠しボス'}</div></div>`;
         regBox.appendChild(card);
       });
 
@@ -828,8 +828,6 @@ window.JomonUI = (() => {
 
     if (isBig && Array.isArray(NATURAL_LANDMARKS)) {
       mctx.save();
-      mctx.font = '9px sans-serif';
-      mctx.textAlign = 'center';
       for (const lm of NATURAL_LANDMARKS) {
         const lx = lm.nx * mw, ly = lm.ny * mh;
         const isMtn = lm.kind === 'mountain' || lm.kind === 'volcano';
@@ -846,8 +844,6 @@ window.JomonUI = (() => {
           mctx.arc(lx, ly, 3, 0, Math.PI * 2);
           mctx.fill();
         }
-        mctx.fillStyle = 'rgba(245, 245, 244, 0.78)';
-        mctx.fillText(lm.name.replace('霊峰 ', ''), lx, ly + 11);
       }
       mctx.restore();
     }
@@ -871,21 +867,19 @@ window.JomonUI = (() => {
       mctx.beginPath(); mctx.arc(mx, my, (found ? 2.6 : 2.2) * rScale, 0, Math.PI * 2); mctx.fill();
     }
 
-    if (isBig && Array.isArray(REGION_BOSS_DEFS)) {
+    if (Array.isArray(REGION_BOSS_DEFS)) {
       mctx.save();
-      mctx.font = 'bold 11px sans-serif';
+      mctx.font = isBig ? 'bold 13px sans-serif' : 'bold 9px sans-serif';
       mctx.textAlign = 'center';
       mctx.textBaseline = 'middle';
+      const pulse = 0.75 + 0.25 * Math.sin(sec * 6);
       for (const rb of REGION_BOSS_DEFS) {
         if (sec < rb.appearSec || sec >= rb.endSec) continue;
         if (state.defeatedRegionBosses && state.defeatedRegionBosses.has(rb.id)) continue;
         const rx = rb.nx * mw, ry = rb.ny * mh;
+        mctx.globalAlpha = pulse;
         mctx.fillStyle = rb.clearsAkahoya ? '#fb923c' : (rb.clearsPlagueMiasma ? '#c084fc' : '#facc15');
         mctx.fillText('★', rx, ry);
-        mctx.font = '9px sans-serif';
-        mctx.fillStyle = '#fef08a';
-        mctx.fillText(rb.name.split('（')[0], rx, ry - 9);
-        mctx.font = 'bold 11px sans-serif';
       }
       mctx.restore();
     }

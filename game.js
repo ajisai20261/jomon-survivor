@@ -857,10 +857,16 @@
       if (sec >= bDef.spawnAt) spawnSpiritBoss(state, bDef);
     }
 
-    if (!state.isOnogoroBattle && !isTourMode && !state.activeBoss && Array.isArray(REGION_BOSS_DEFS)) {
+    if (!state.isOnogoroBattle && !isTourMode && Array.isArray(REGION_BOSS_DEFS)) {
+      if (!state.announcedRegionBosses) state.announcedRegionBosses = new Set();
       for (const rDef of REGION_BOSS_DEFS) {
         if (state.spawnedRegionBosses.has(rDef.id)) continue;
         if (sec < rDef.appearSec || sec >= rDef.endSec) continue;
+        if (rDef.appearSec > 0 && !state.announcedRegionBosses.has(rDef.id)) {
+          state.announcedRegionBosses.add(rDef.id);
+          UI.showBanner(`★ ${rDef.triggerName || '列島の聖地'} に強大な気配が立ちこめた！（マップの★に触れると出現）`, 4600);
+        }
+        if (state.activeBoss) continue;
         const d = Math.hypot(p.x - rDef.nx * WORLD_SIZE, p.y - rDef.ny * WORLD_SIZE);
         if (d <= rDef.triggerRadius) {
           state.spawnedRegionBosses.add(rDef.id);
